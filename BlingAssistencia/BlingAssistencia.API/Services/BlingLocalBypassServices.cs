@@ -163,10 +163,13 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
 
         var total = paginado.Total;
         // Rede de segurança: filtro padrão nunca devolve Concluído, Cancelado, placa ou celular da loja.
-        if (OsSituacaoHelper.EhFiltroExcetoFinalizadas(filtros?.Situacao))
+        if (OsSituacaoHelper.EhFiltroExcetoRetirada(filtros?.Situacao)
+            || OsSituacaoHelper.EhFiltroExcetoFinalizadas(filtros?.Situacao))
         {
             var antes = itens.Count;
-            itens = itens.Where(o => !OsSituacaoHelper.EhForaFiltroPadrao(o.Situacao)).ToList();
+            itens = OsSituacaoHelper.EhFiltroExcetoRetirada(filtros?.Situacao)
+                ? itens.Where(o => !OsSituacaoHelper.EhForaFiltroSemRetirada(o.Situacao)).ToList()
+                : itens.Where(o => !OsSituacaoHelper.EhForaFiltroPadrao(o.Situacao)).ToList();
             var removidos = antes - itens.Count;
             if (removidos > 0)
                 total = Math.Max(0, total - removidos);

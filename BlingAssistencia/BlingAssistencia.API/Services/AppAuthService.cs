@@ -63,17 +63,20 @@ public record AtualizarUsuarioRequest(
 public class AppAuthService : IAppAuthService
 {
     private readonly IUsuarioRepository _usuarios;
+    private readonly ITecnicoRepository _tecnicos;
     private readonly IRefreshTokenRepository _refreshTokens;
     private readonly IQrSessaoHandoffRepository _handoffs;
     private readonly AuthSettings _auth;
 
     public AppAuthService(
         IUsuarioRepository usuarios,
+        ITecnicoRepository tecnicos,
         IRefreshTokenRepository refreshTokens,
         IQrSessaoHandoffRepository handoffs,
         IOptions<AuthSettings> auth)
     {
         _usuarios = usuarios;
+        _tecnicos = tecnicos;
         _refreshTokens = refreshTokens;
         _handoffs = handoffs;
         _auth = auth.Value;
@@ -266,7 +269,7 @@ public class AppAuthService : IAppAuthService
             SenhaHash = HashSenha(request.Senha),
             Role = role,
             Ativo = request.Ativo,
-            TecnicoId = string.IsNullOrWhiteSpace(request.TecnicoId) ? null : request.TecnicoId.Trim(),
+            TecnicoId = await ResolverTecnicoIdAsync(request.TecnicoId, (request.Nome ?? "").Trim(), usuarioId: null, preencherPorNome: true, cancellationToken),
             LojaOrigem = AppRoles.EhAdminOuRoot(role) ? null : loja,
             DeveTrocarSenha = true,
         };
@@ -274,6 +277,8 @@ public class AppAuthService : IAppAuthService
             throw new ArgumentException("Informe o nome do usuário.");
 
         await _usuarios.CriarAsync(user, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(user.TecnicoId))
+            await _usuarios.LiberarTecnicoAsync(user.TecnicoId, user.Id, cancellationToken);
         return ParaDto(user);
     }
 
@@ -292,7 +297,7 @@ public class AppAuthService : IAppAuthService
         {
             user.Nome = nome;
             user.Ativo = true;
-            user.TecnicoId = string.IsNullOrWhiteSpace(request.TecnicoId) ? null : request.TecnicoId.Trim();
+            user.TecnicoId = await ResolverTecnicoIdAsync(request.TecnicoId, nome, user.Id, preencherPorNome: false, cancellationToken);
             user.LojaOrigem = null;
         }
         else
@@ -303,13 +308,15 @@ public class AppAuthService : IAppAuthService
             user.Nome = nome;
             user.Role = AppRoles.Normalizar(request.Role);
             user.Ativo = request.Ativo;
-            user.TecnicoId = string.IsNullOrWhiteSpace(request.TecnicoId) ? null : request.TecnicoId.Trim();
+            user.TecnicoId = await ResolverTecnicoIdAsync(request.TecnicoId, nome, user.Id, preencherPorNome: false, cancellationToken);
             user.LojaOrigem = AppRoles.EhAdminOuRoot(user.Role)
                 ? null
                 : NormalizarLojaOpcional(request.LojaOrigem);
         }
 
         await _usuarios.AtualizarAsync(user, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(user.TecnicoId))
+            await _usuarios.LiberarTecnicoAsync(user.TecnicoId, user.Id, cancellationToken);
         if (!user.Ativo)
             await _refreshTokens.RevogarTodosDoUsuarioAsync(id, cancellationToken);
         return ParaDto(user);
@@ -431,6 +438,33 @@ public class AppAuthService : IAppAuthService
         if (!Config.OsLojaHelper.CodigosValidos.Contains(n, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("Loja inválida.");
         return n;
+    }
+
+    /// <summary>
+    /// Um técnico pertence a uma conta. Sem id, o cadastro novo herda o técnico de mesmo nome, se ninguém mais o usa.
+    /// </summary>
+    private async Task<string?> ResolverTecnicoIdAsync(
+        string? tecnicoId,
+        string nome,
+        string? usuarioId,
+        bool preencherPorNome,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(tecnicoId))
+        {
+            var porId = await _tecnicos.ObterAsync(tecnicoId.Trim(), cancellationToken);
+            if (porId is not null) return porId.Id;
+        }
+
+        if (!preencherPorNome || string.IsNullOrWhiteSpace(nome)) return null;
+
+        var ativos = await _tecnicos.ListarAsync(apenasAtivos: true, cancellationToken);
+        var porNome = ativos.FirstOrDefault(t => OsSituacaoHelper.NomesEquivalentes(t.Nome, nome));
+        if (porNome?.Id is null) return null;
+
+        var contas = await _usuarios.ListarAsync(cancellationToken);
+        var ocupado = contas.Any(u => u.Id != usuarioId && u.TecnicoId == porNome.Id);
+        return ocupado ? null : porNome.Id;
     }
 
     private static UsuarioPublicoDto ParaDto(UsuarioData u) => new(

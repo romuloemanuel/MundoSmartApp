@@ -10,8 +10,21 @@ namespace MundoSmart.BlingAssistencia.API.Controllers;
 public class TecnicosController : ControllerBase
 {
     private readonly ITecnicoRepository _repo;
+    private readonly IOsLocalRepository _os;
+    private readonly ITarefaRepository _tarefas;
+    private readonly IUsuarioRepository _usuarios;
 
-    public TecnicosController(ITecnicoRepository repo) => _repo = repo;
+    public TecnicosController(
+        ITecnicoRepository repo,
+        IOsLocalRepository os,
+        ITarefaRepository tarefas,
+        IUsuarioRepository usuarios)
+    {
+        _repo = repo;
+        _os = os;
+        _tarefas = tarefas;
+        _usuarios = usuarios;
+    }
 
     [HttpGet]
     public async Task<IActionResult> Listar([FromQuery] bool? ativos)
@@ -49,8 +62,16 @@ public class TecnicosController : ControllerBase
     {
         try
         {
+            var anterior = await _repo.ObterAsync(id);
             var atualizado = await _repo.AtualizarAsync(id, req.Nome ?? "", req.Ativo ?? true);
-            return atualizado is null ? NotFound() : Ok(atualizado);
+            if (atualizado is null) return NotFound();
+            if (anterior is not null
+                && !string.Equals(anterior.Nome, atualizado.Nome, StringComparison.Ordinal))
+            {
+                await _os.RenomearTecnicoAsync(anterior.Nome, atualizado.Nome);
+                await _tarefas.RenomearDonoAsync(id, anterior.Nome, atualizado.Nome);
+            }
+            return Ok(atualizado);
         }
         catch (ArgumentException ex)
         {
@@ -67,7 +88,9 @@ public class TecnicosController : ControllerBase
     public async Task<IActionResult> Excluir(string id)
     {
         var ok = await _repo.ExcluirAsync(id);
-        return ok ? NoContent() : NotFound();
+        if (!ok) return NotFound();
+        await _usuarios.LiberarTecnicoAsync(id, null);
+        return NoContent();
     }
 }
 

@@ -5,6 +5,7 @@
 
   <p class="campo-hint" style="margin-bottom: 16px">
     Técnicos cadastrados podem ser selecionados como responsável na OS.
+    Cada técnico fica atrelado a um usuário do sistema: essa conta vê as próprias tarefas e a fila.
     Situações <strong>Na assistência</strong>, <strong>Aguardando Cliente Retirar</strong>,
     <strong>Concluído</strong> e <strong>Cancelado</strong> exigem um técnico ativo.
   </p>
@@ -17,6 +18,10 @@
       (keyup.enter)="adicionar()"
       style="flex: 1"
     />
+    <select [(ngModel)]="novoUsuarioId" name="novoUsuarioId" style="min-width: 220px">
+      <option value="">Usuário da conta</option>
+      <option *ngFor="let u of usuarios" [value]="u.id">{{ rotuloUsuario(u) }}</option>
+    </select>
     <button type="button" (click)="adicionar()" [disabled]="salvando">+ Cadastrar</button>
   </div>
 
@@ -27,6 +32,7 @@
     <thead>
       <tr>
         <th>Nome</th>
+        <th>Usuário</th>
         <th>Status</th>
         <th></th>
       </tr>
@@ -36,6 +42,13 @@
         <td *ngIf="editandoId !== t.id">{{ t.nome }}</td>
         <td *ngIf="editandoId === t.id">
           <input [(ngModel)]="editNome" name="editNome" />
+        </td>
+        <td *ngIf="editandoId !== t.id">{{ rotuloUsuario(usuarioDoTecnico(t.id)) }}</td>
+        <td *ngIf="editandoId === t.id">
+          <select [(ngModel)]="editUsuarioId" name="editUsuarioId">
+            <option value="">Nenhum</option>
+            <option *ngFor="let u of usuarios" [value]="u.id">{{ rotuloUsuario(u, t.id) }}</option>
+          </select>
         </td>
         <td *ngIf="editandoId !== t.id">
           <span [style.color]="t.ativo ? '#15803d' : '#64748b'">{{ t.ativo ? 'Ativo' : 'Inativo' }}</span>

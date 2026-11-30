@@ -13,6 +13,8 @@ public static class OsSituacaoHelper
     public const string EmTransporte = "Em transporte";
     /// <summary>Aparelho na oficina — a partir daqui o SLA/urgência começa a contar.</summary>
     public const string NaAssistencia = "Na assistência";
+    /// <summary>Técnico começou a mexer no aparelho.</summary>
+    public const string NaBancada = "Na bancada";
     /// <summary>Compatibilidade com situação antiga.</summary>
     public const string EmAndamento = NaAssistencia;
     /// <summary>Serviço em teste / QA — exige técnico responsável.</summary>
@@ -39,6 +41,8 @@ public static class OsSituacaoHelper
 
     /// <summary>Sentinela do filtro de lista: em andamento, sem Concluído, Cancelado e placa.</summary>
     public const string FiltroExcetoConcluido = "__exceto_concluido__";
+    /// <summary>Filtro da lista: o padrão, mais sem retirada do cliente e sem pagamento pendente.</summary>
+    public const string FiltroExcetoRetirada = "__exceto_retirada__";
 
     public const string AguardandoAprovacaoCliente = AguardandoAprovacao;
 
@@ -63,6 +67,7 @@ public static class OsSituacaoHelper
         Aberto,
         EmTransporte,
         NaAssistencia,
+        NaBancada,
         EmTeste,
         AguardandoPeca,
         AguardandoAprovacao,
@@ -88,6 +93,7 @@ public static class OsSituacaoHelper
             "em aberto" or "aberto" => Aberto,
             "em transporte" or "transporte" => EmTransporte,
             "em andamento" or "na assistencia" or "na assistência" or "assistencia" or "assistência" => NaAssistencia,
+            "na bancada" or "bancada" => NaBancada,
             "em teste" or "teste" => EmTeste,
             "aguardando peca" or "aguardando peça" => AguardandoPeca,
             "aguardando aprovacao do cliente" or "aguardando aprovação do cliente" => AguardandoAprovacao,
@@ -113,6 +119,12 @@ public static class OsSituacaoHelper
 
     public static bool EhNaAssistencia(string? situacao) =>
         string.Equals(Normalizar(situacao), NaAssistencia, StringComparison.OrdinalIgnoreCase);
+
+    public static bool EhNaBancada(string? situacao) =>
+        string.Equals(Normalizar(situacao), NaBancada, StringComparison.OrdinalIgnoreCase);
+
+    public static bool EhAguardandoAprovacao(string? situacao) =>
+        string.Equals(Normalizar(situacao), AguardandoAprovacao, StringComparison.OrdinalIgnoreCase);
 
     public static bool EhAguardandoPeca(string? situacao) =>
         string.Equals(Normalizar(situacao), AguardandoPeca, StringComparison.OrdinalIgnoreCase);
@@ -176,6 +188,14 @@ public static class OsSituacaoHelper
     /// <summary>Fora do filtro padrão da lista: Concluído, Cancelado e placa.</summary>
     public static bool EhForaFiltroPadrao(string? situacao) =>
         EhFinalizada(situacao) || EhReparoAvancadoPlaca(situacao);
+
+    /// <summary>Fora da fila ativa: o padrão, mais retirada do cliente e pagamento pendente.</summary>
+    public static bool EhForaFiltroSemRetirada(string? situacao)
+    {
+        if (EhForaFiltroPadrao(situacao)) return true;
+        var n = Normalizar(situacao);
+        return n == AguardandoCliente || n == RetiradoAguardandoPagamento;
+    }
 
     /// <summary>
     /// Reparo avançado em placa fica com Rômulo.
@@ -252,6 +272,9 @@ public static class OsSituacaoHelper
     public static bool EhFiltroExcetoConcluido(string? situacao) =>
         string.Equals(situacao?.Trim(), FiltroExcetoConcluido, StringComparison.OrdinalIgnoreCase);
 
+    public static bool EhFiltroExcetoRetirada(string? situacao) =>
+        string.Equals(situacao?.Trim(), FiltroExcetoRetirada, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Filtro padrão da lista: em andamento (exclui Concluído, Cancelado e placa).</summary>
     public static bool EhFiltroExcetoFinalizadas(string? situacao) =>
         EhFiltroExcetoConcluido(situacao);
@@ -314,6 +337,9 @@ public static class OsSituacaoHelper
         // Tempo de urgência só começa em "Na assistência".
         if (EhNaAssistencia(local.Situacao) && !DataUtilValida(local.DataInicioAssistencia))
             local.DataInicioAssistencia = agora;
+
+        if (situacaoMudou)
+            OsTempoEtapas.Registrar(local, situacaoAnterior, agora);
 
         if (EhAguardandoPeca(local.Situacao) && !DataUtilValida(local.DataPrazoPeca))
             local.DataPrazoPeca = agora.AddDays(PrazoAguardandoPecaDiasPadrao);

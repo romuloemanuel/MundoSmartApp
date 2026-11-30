@@ -12,7 +12,7 @@
         Suas tarefas. Segure o cartão e arraste para outra etapa.
       </p>
       <p class="kanban-ajuda" *ngIf="quadro === 'os'">
-        Fila da assistência{{ pessoaId ? ' de ' + pessoaAtualNome : '' }}. Arraste para organizar o trabalho. A situação oficial da OS não muda aqui.
+        Fila da assistência{{ pessoaId ? ' de ' + pessoaAtualNome : '' }}. Arraste para a etapa. Na bancada, Aguardando peça e Aguardando aprovação atualizam o status da OS. Pronto mostra as concluídas do dia escolhido.
       </p>
       <p class="kanban-ajuda" *ngIf="!appAuth.isAdmin() && tecnicosProntos && !meuTecnico">
         Seu usuário não está vinculado a um técnico. Peça a um administrador para vincular em Usuários.
@@ -48,6 +48,10 @@
       name="busca"
       [placeholder]="quadro === 'os' ? 'Buscar OS, cliente ou aparelho' : 'Buscar tarefa'"
     />
+    <label class="filtro-dia" *ngIf="quadro === 'os'">
+      <span>Concluídas</span>
+      <input type="date" [ngModel]="diaPronto" (ngModelChange)="mudarDiaPronto($event)" name="diaPronto" [max]="hoje" />
+    </label>
   </div>
 
   <form class="criar-rapido" *ngIf="quadro === 'tarefas'" (ngSubmit)="criarRapida()">
@@ -64,10 +68,29 @@
   <p class="carregando" *ngIf="carregando && !colunas.length">Carregando quadro...</p>
   <p class="carregando" *ngIf="quadro === 'os' && !colunas.length && !erro">Carregando ordens de serviço...</p>
 
-  <div class="quadro" *ngIf="colunas.length">
+  <div class="colunas-ocultas" *ngIf="colunasEscondidas.length">
+    <button
+      type="button"
+      class="chip-coluna"
+      *ngFor="let coluna of colunasEscondidas"
+      (click)="alternarColunaOculta(coluna)"
+      [attr.aria-label]="'Mostrar ' + coluna.nome"
+      [title]="'Mostrar ' + coluna.nome"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+      <span class="coluna-marca" [style.background]="coluna.cor"></span>
+      {{ coluna.nome }}
+      <span class="coluna-qtd">{{ cartoesDaColuna(coluna.id || '').length }}</span>
+    </button>
+  </div>
+
+  <div class="quadro" *ngIf="colunasVisiveis.length">
     <section
       class="coluna"
-      *ngFor="let coluna of colunas"
+      *ngFor="let coluna of colunasVisiveis"
       [class.sobre]="colunaSobre === coluna.id"
       (dragover)="permitirSoltar($event, coluna.id || '')"
       (drop)="soltar($event, coluna.id || '', null)"
@@ -76,6 +99,21 @@
         <span class="coluna-marca" [style.background]="coluna.cor"></span>
         <h3 [title]="coluna.nome">{{ coluna.nome }}</h3>
         <span class="coluna-qtd">{{ cartoesDaColuna(coluna.id || '').length }}</span>
+        <button
+          type="button"
+          class="btn-esconder"
+          (click)="alternarColunaOculta(coluna)"
+          [disabled]="colunasVisiveis.length <= 1"
+          aria-label="Esconder esta coluna"
+          title="Esconder esta coluna"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+            <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+            <line x1="1" y1="1" x2="23" y2="23"/>
+          </svg>
+        </button>
         <button type="button" class="btn-mais" *ngIf="quadro === 'tarefas'" (click)="abrirNova(coluna.id)" [disabled]="!podeCriarTarefa" title="Nova tarefa nesta etapa">+</button>
       </header>
       <div class="coluna-cards">
@@ -86,7 +124,7 @@
           [class.emergencia]="cartao.tarefa?.prioridade === 'emergencia'"
           [class.critico]="cartao.tarefa?.prioridade === 'critico'"
           [class.atrasada]="cartao.tarefa && atrasada(cartao.tarefa)"
-          draggable="true"
+          [attr.draggable]="cartao.os && osConcluida(cartao.os.situacao) ? 'false' : 'true'"
           (dragstart)="aoArrastar($event, cartao)"
           (dragend)="limparArraste()"
           (dragover)="permitirSoltar($event, coluna.id || '')"
@@ -108,8 +146,8 @@
               <span class="prazo" *ngIf="tarefa.prazo" [class.vencido]="atrasada(tarefa)">{{ formatarPrazo(tarefa.prazo) }}</span>
               <span class="prazo" *ngIf="tarefa.sobreOs && nomeDono(tarefa)">{{ nomeDono(tarefa) }}</span>
             </div>
-            <label class="dono" *ngIf="appAuth.isAdmin()" (click)="$event.stopPropagation()">
-              <span>Dono</span>
+            <label class="dono" *ngIf="appAuth.isAdmin()" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation()">
+              <span>Técnico</span>
               <select
                 draggable="false"
                 [ngModel]="tarefa.donoId || ''"
@@ -127,8 +165,11 @@
             <p class="card-desc">{{ equipamento(os) }}</p>
             <p class="card-problema">{{ problema(os) }}</p>
             <p class="situacao-os">{{ os.situacao }}</p>
-            <label class="dono" *ngIf="appAuth.isAdmin()" (click)="$event.stopPropagation()">
-              <span>Dono</span>
+            <p class="tempos" *ngIf="linhasTempo(os) as linhas">
+              <span *ngFor="let linha of linhas">{{ linha }}</span>
+            </p>
+            <label class="dono" *ngIf="appAuth.isAdmin()" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation()">
+              <span>Técnico</span>
               <select
                 draggable="false"
                 [ngModel]="os.tecnicoNome || ''"
@@ -142,7 +183,7 @@
             <a class="abrir-os" draggable="false" [routerLink]="['/ordens-servico', os.id]" (click)="$event.stopPropagation()">Abrir OS</a>
           </ng-container>
         </article>
-        <p class="coluna-vazia" *ngIf="!cartoesDaColuna(coluna.id || '').length">Solte aqui</p>
+        <p class="coluna-vazia" *ngIf="!cartoesDaColuna(coluna.id || '').length">{{ textoColunaVazia(coluna) }}</p>
       </div>
     </section>
   </div>
@@ -169,7 +210,7 @@
       </label>
       <div class="modal-grade">
         <label *ngIf="appAuth.isAdmin()">
-          Dono
+          Técnico
           <select [(ngModel)]="rascunho.donoId" name="donoId">
             <option value="">Sem dono</option>
             <option *ngFor="let tecnico of tecnicosAtivos" [value]="tecnico.id">{{ tecnico.nome }}</option>

@@ -169,6 +169,7 @@ internal static class BlingLocalMappings
             };
         }
 
+        OsTempoEtapas.Preencher(os, local);
         return os;
     }
 
@@ -238,6 +239,7 @@ internal static class BlingLocalMappings
             };
         }
 
+        OsTempoEtapas.Preencher(os, local);
         return os;
     }
 
@@ -485,7 +487,11 @@ internal static class BlingLocalMappings
 
         if (!string.IsNullOrWhiteSpace(filtros.Situacao))
         {
-            if (OsSituacaoHelper.EhFiltroExcetoConcluido(filtros.Situacao))
+            if (OsSituacaoHelper.EhFiltroExcetoRetirada(filtros.Situacao))
+            {
+                lista = lista.Where(o => !OsSituacaoHelper.EhForaFiltroSemRetirada(o.Situacao)).ToList();
+            }
+            else if (OsSituacaoHelper.EhFiltroExcetoConcluido(filtros.Situacao))
             {
                 lista = lista.Where(o => !OsSituacaoHelper.EhForaFiltroPadrao(o.Situacao)).ToList();
             }

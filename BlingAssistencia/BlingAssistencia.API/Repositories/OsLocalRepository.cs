@@ -48,6 +48,8 @@ public interface IOsLocalRepository
     Task<bool> ExcluirPorBlingIdAsync(long blingId);
     /// <summary>Converte IDs/números legados (900000xxx, L900...) para sequência 1, 2, 3...</summary>
     Task NormalizarNumeracaoSeNecessarioAsync(IDevSequenceRepository sequences, string? uploadsRoot = null);
+    /// <summary>Atualiza o técnico gravado na OS quando o cadastro do técnico muda de nome.</summary>
+    Task<long> RenomearTecnicoAsync(string nomeAntigo, string nomeNovo, CancellationToken cancellationToken = default);
 }
 
 public class OsLocalRepository : IOsLocalRepository
@@ -138,6 +140,8 @@ public class OsLocalRepository : IOsLocalRepository
             .Include(x => x.Data)
             .Include(x => x.DataEntrada)
             .Include(x => x.DataInicioAssistencia)
+            .Include(x => x.DataInicioBancada)
+            .Include(x => x.TemposEtapa)
             .Include(x => x.DataPrazoPeca)
             .Include(x => x.DataUltimaAlteracaoSituacao)
             .Include(x => x.JustificativasAtraso)
@@ -426,11 +430,22 @@ public class OsLocalRepository : IOsLocalRepository
 
         if (!string.IsNullOrWhiteSpace(filtros.Situacao))
         {
-            if (OsSituacaoHelper.EhFiltroExcetoConcluido(filtros.Situacao))
+            if (OsSituacaoHelper.EhFiltroExcetoConcluido(filtros.Situacao)
+                || OsSituacaoHelper.EhFiltroExcetoRetirada(filtros.Situacao))
             {
                 // Whitelist: só situações em andamento (nunca Concluído/Cancelado).
                 filtro &= Builders<OsLocalData>.Filter.Regex(
                     x => x.Situacao, OsSituacaoHelper.SituacoesEmAndamentoRegex);
+                if (OsSituacaoHelper.EhFiltroExcetoRetirada(filtros.Situacao))
+                {
+                    filtro &= Builders<OsLocalData>.Filter.Nin(
+                        x => x.Situacao,
+                        new[]
+                        {
+                            OsSituacaoHelper.AguardandoCliente,
+                            OsSituacaoHelper.RetiradoAguardandoPagamento,
+                        });
+                }
             }
             else
             {
@@ -827,5 +842,31 @@ public class OsLocalRepository : IOsLocalRepository
 
         Directory.CreateDirectory(Path.Combine(uploadsRoot, "os"));
         Directory.Move(origem, destino);
+    }
+
+    public async Task<long> RenomearTecnicoAsync(string nomeAntigo, string nomeNovo, CancellationToken cancellationToken = default)
+    {
+        var antigo = OsSituacaoHelper.SemAcento(nomeAntigo);
+        var novo = (nomeNovo ?? "").Trim();
+        if (antigo.Length == 0 || novo.Length == 0) return 0;
+        if (OsSituacaoHelper.NomesEquivalentes(nomeAntigo, novo)) return 0;
+
+        var candidatos = await _collection.Find(x => x.TecnicoNome != null && x.TecnicoNome != "")
+            .Project(x => new { x.MongoId, x.TecnicoNome })
+            .ToListAsync(cancellationToken);
+        var ids = candidatos
+            .Where(x => OsSituacaoHelper.NomesEquivalentes(x.TecnicoNome, nomeAntigo))
+            .Select(x => x.MongoId)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .ToList();
+        if (ids.Count == 0) return 0;
+
+        var result = await _collection.UpdateManyAsync(
+            x => ids.Contains(x.MongoId),
+            Builders<OsLocalData>.Update
+                .Set(x => x.TecnicoNome, novo)
+                .Set(x => x.DataAtualizacao, DateTime.UtcNow),
+            cancellationToken: cancellationToken);
+        return result.ModifiedCount;
     }
 }

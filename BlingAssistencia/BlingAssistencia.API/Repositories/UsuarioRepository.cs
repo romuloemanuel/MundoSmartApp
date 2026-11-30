@@ -13,6 +13,7 @@ public interface IUsuarioRepository
     Task<UsuarioData> CriarAsync(UsuarioData usuario, CancellationToken cancellationToken = default);
     Task<UsuarioData?> AtualizarAsync(UsuarioData usuario, CancellationToken cancellationToken = default);
     Task<bool> ExcluirAsync(string id, CancellationToken cancellationToken = default);
+    Task LiberarTecnicoAsync(string tecnicoId, string? excetoUsuarioId, CancellationToken cancellationToken = default);
     Task<long> ContarAsync(CancellationToken cancellationToken = default);
 }
 
@@ -75,6 +76,18 @@ public class UsuarioRepository : IUsuarioRepository
     {
         var result = await _collection.DeleteOneAsync(x => x.Id == id, cancellationToken);
         return result.DeletedCount > 0;
+    }
+
+    public async Task LiberarTecnicoAsync(string tecnicoId, string? excetoUsuarioId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(tecnicoId)) return;
+        var filtro = Builders<UsuarioData>.Filter.Eq(x => x.TecnicoId, tecnicoId);
+        if (!string.IsNullOrWhiteSpace(excetoUsuarioId))
+            filtro &= Builders<UsuarioData>.Filter.Ne(x => x.Id, excetoUsuarioId);
+        var update = Builders<UsuarioData>.Update
+            .Set(x => x.TecnicoId, null)
+            .Set(x => x.AtualizadoEm, DateTime.UtcNow);
+        await _collection.UpdateManyAsync(filtro, update, cancellationToken: cancellationToken);
     }
 
     public Task<long> ContarAsync(CancellationToken cancellationToken = default)

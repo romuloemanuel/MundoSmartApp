@@ -6,7 +6,7 @@ import { BlingOrdemServico, BlingOrdemServicoItem } from '../../../models/bling.
 import { SenhaDispositivoField } from '../../../components/senha-dispositivo-field/senha-dispositivo-field';
 import { OsFotosPanel } from '../../../components/os-fotos-panel/os-fotos-panel';
 import { labelTipoServicoOs } from '../../../config/os-servico.config';
-import { labelCategoriaCancelamento, labelCategoriaRetorno } from '../../../config/os-situacao.config';
+import { formatarDuracaoOs, labelCategoriaCancelamento, labelCategoriaRetorno } from '../../../config/os-situacao.config';
 import { labelPagamentoAcordadoOs } from '../../../config/os-pagamento.config';
 import { labelOrigemPeca } from '../../../config/os-peca-origem.config';
 import {
@@ -50,6 +50,7 @@ export class OrdensServicoDetalhe implements OnInit {
   readonly labelTipoServico = labelTipoServicoOs;
   readonly labelCategoriaCancelamento = labelCategoriaCancelamento;
   readonly labelCategoriaRetorno = labelCategoriaRetorno;
+  readonly duracao = formatarDuracaoOs;
   readonly labelPagamentoAcordado = labelPagamentoAcordadoOs;
   readonly labelOrigemPeca = labelOrigemPeca;
 

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using MongoDB.Driver;
 using MundoSmart.BlingAssistencia.API.Infrastructure;
 using MundoSmart.BlingAssistencia.API.Models.Mongo;
@@ -10,6 +12,7 @@ public interface IQuadroColunaRepository
     Task<IReadOnlyList<QuadroColunaData>> ListarAsync(string? quadro = null, CancellationToken cancellationToken = default);
     Task<QuadroColunaData?> ObterAsync(string id, CancellationToken cancellationToken = default);
     Task GarantirPadraoAsync(CancellationToken cancellationToken = default);
+    Task GarantirEtapasOsAsync(CancellationToken cancellationToken = default);
     Task<QuadroColunaData> CriarAsync(string nome, string cor, string? quadro = null, CancellationToken cancellationToken = default);
     Task<QuadroColunaData?> AtualizarAsync(string id, string nome, string cor, CancellationToken cancellationToken = default);
     Task ReordenarAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken = default);
@@ -38,6 +41,8 @@ public class QuadroColunaRepository : IQuadroColunaRepository
     [
         (null, "Entrada", "#64748b"),
         (null, "Na bancada", "#2563eb"),
+        (null, "Aguardando peça", "#b45309"),
+        (null, "Aguardando aprovação", "#7c3aed"),
         (null, "Aguardando", "#d97706"),
         (null, "Pronto", "#15803d"),
     ];
@@ -76,6 +81,44 @@ public class QuadroColunaRepository : IQuadroColunaRepository
     {
         await GarantirQuadroAsync(QuadroTipos.Tarefas, PadraoTarefas, cancellationToken);
         await GarantirQuadroAsync(QuadroTipos.Os, PadraoOs, cancellationToken);
+    }
+
+    public async Task GarantirEtapasOsAsync(CancellationToken cancellationToken = default)
+    {
+        var lista = (await ListarAsync(QuadroTipos.Os, cancellationToken)).OrderBy(x => x.Ordem).ToList();
+        if (lista.Count == 0) return;
+
+        var faltando = new (string Nome, string Cor)[]
+        {
+            ("Aguardando peça", "#b45309"),
+            ("Aguardando aprovação", "#7c3aed"),
+        };
+
+        var alterou = false;
+        foreach (var item in faltando)
+        {
+            if (lista.Any(x => NomeIgual(x.Nome, item.Nome))) continue;
+            var peca = lista.FindIndex(x => NomeIgual(x.Nome, "Aguardando peça"));
+            var bancada = lista.FindIndex(x => NomeIgual(x.Nome, "Na bancada"));
+            var indice = peca >= 0 ? peca + 1 : bancada >= 0 ? bancada + 1 : lista.Count;
+            var doc = new QuadroColunaData
+            {
+                Nome = item.Nome,
+                Cor = item.Cor,
+                Ordem = indice,
+                Quadro = QuadroTipos.Os,
+            };
+            await _collection.InsertOneAsync(doc, cancellationToken: cancellationToken);
+            lista.Insert(indice, doc);
+            alterou = true;
+        }
+
+        if (!alterou) return;
+        for (var i = 0; i < lista.Count; i++)
+        {
+            lista[i].Ordem = i;
+            await _collection.ReplaceOneAsync(x => x.Id == lista[i].Id, lista[i], cancellationToken: cancellationToken);
+        }
     }
 
     private async Task GarantirQuadroAsync(
@@ -165,6 +208,21 @@ public class QuadroColunaRepository : IQuadroColunaRepository
         if (c.Length == 7 && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit))
             return c.ToLowerInvariant();
         return "#64748b";
+    }
+
+    private static bool NomeIgual(string? esquerda, string? direita) =>
+        SemAcento(esquerda) == SemAcento(direita);
+
+    private static string SemAcento(string? valor)
+    {
+        var texto = (valor ?? "").Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(texto.Length);
+        foreach (var c in texto)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     private static FilterDefinition<QuadroColunaData> FiltroQuadro(string quadro)

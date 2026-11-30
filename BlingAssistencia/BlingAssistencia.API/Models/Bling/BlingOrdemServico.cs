@@ -58,6 +58,13 @@ public class BlingOrdemServico
     public DateTime? DataEntrada { get; set; }
     /// <summary>Quando o aparelho chegou na assistência (início do SLA/urgência).</summary>
     public DateTime? DataInicioAssistencia { get; set; }
+    /// <summary>Segundos parado em Na assistência até o técnico colocar na bancada.</summary>
+    public long? SegundosOcioso { get; set; }
+    /// <summary>Ainda está esperando o técnico começar.</summary>
+    public bool OciosoEmAndamento { get; set; }
+    public long? SegundosNaBancada { get; set; }
+    public long? SegundosAguardandoPeca { get; set; }
+    public long? SegundosAguardandoAprovacao { get; set; }
     /// <summary>Prazo esperado da peça (obrigatório em Aguardando Peça).</summary>
     public DateTime? DataPrazoPeca { get; set; }
     /// <summary>Última alteração de situação (base do SLA/urgência).</summary>

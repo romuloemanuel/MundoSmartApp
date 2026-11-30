@@ -107,6 +107,21 @@
   color: #64748b;
 }
 
+.tempos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: #475569;
+}
+
+.tempos span {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+}
+
 .cores {
   display: inline-flex;
   gap: 4px;
@@ -172,6 +187,30 @@
 .busca {
   flex: 1;
   min-width: 180px;
+}
+
+.filtro-dia {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 10px 0 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filtro-dia input {
+  width: 132px;
+  border: none;
+  background: transparent;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 500;
+  padding: 0;
 }
 
 .kanban-barra select {
@@ -266,6 +305,65 @@
   border-radius: 8px;
   font-size: 18px;
   line-height: 1;
+}
+
+.btn-esconder {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  color: #64748b;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-esconder svg,
+.chip-coluna svg {
+  width: 16px;
+  height: 16px;
+}
+
+.btn-esconder:hover:not(:disabled) {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+
+.btn-esconder:disabled {
+  opacity: 0.35;
+  background: #fff;
+  cursor: default;
+}
+
+.colunas-ocultas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip-coluna {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chip-coluna:hover {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.chip-coluna .coluna-qtd {
+  margin-left: 2px;
 }
 
 .btn-atalho {

@@ -57,6 +57,14 @@ public class OsLocalData
     [BsonElement("dataInicioAssistencia")]
     public DateTime? DataInicioAssistencia { get; set; }
 
+    /// <summary>Primeira vez em que um técnico colocou o aparelho na bancada.</summary>
+    [BsonElement("dataInicioBancada")]
+    public DateTime? DataInicioBancada { get; set; }
+
+    /// <summary>Intervalos em Na bancada, Aguardando peça e Aguardando aprovação.</summary>
+    [BsonElement("temposEtapa")]
+    public List<OsTempoEtapa> TemposEtapa { get; set; } = [];
+
     /// <summary>Prazo esperado da peça (obrigatório em Aguardando Peça).</summary>
     [BsonElement("dataPrazoPeca")]
     public DateTime? DataPrazoPeca { get; set; }
@@ -269,6 +277,18 @@ public class OsLocalData
 
     [BsonElement("excluidoPor")]
     public string? ExcluidoPor { get; set; }
+}
+
+public class OsTempoEtapa
+{
+    [BsonElement("etapa")]
+    public string Etapa { get; set; } = string.Empty;
+
+    [BsonElement("inicio")]
+    public DateTime Inicio { get; set; }
+
+    [BsonElement("fim")]
+    public DateTime? Fim { get; set; }
 }
 
 public class OsFotoAparelho

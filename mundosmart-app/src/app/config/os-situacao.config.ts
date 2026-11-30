@@ -6,6 +6,8 @@ export const SITUACAO_OS_ABERTO = 'Aberto';
 export const SITUACAO_OS_EM_TRANSPORTE = 'Em transporte';
 /** Aparelho na oficina — a partir daqui o tempo de urgência/SLA começa. */
 export const SITUACAO_OS_NA_ASSISTENCIA = 'Na assistência';
+/** Técnico começou a mexer no aparelho. */
+export const SITUACAO_OS_NA_BANCADA = 'Na bancada';
 /** @deprecated use SITUACAO_OS_NA_ASSISTENCIA */
 export const SITUACAO_OS_EM_ANDAMENTO = SITUACAO_OS_NA_ASSISTENCIA;
 /** Serviço em teste / QA — exige técnico responsável. */
@@ -43,6 +45,9 @@ export const CONTATO_IDS_LOJA_MUNDO_SMART: readonly number[] =
 
 /** Valor do filtro de lista: em andamento, sem Concluído, Cancelado e placa. */
 export const SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO = '__exceto_concluido__';
+/** O filtro padrão, também sem retirada do cliente e sem pagamento pendente. */
+export const SITUACAO_OS_FILTRO_EXCETO_RETIRADA = '__exceto_retirada__';
+
 
 /** Padrão das lojas que enviam o aparelho. Mococa abre já em Na assistência. */
 export const SITUACAO_OS_PADRAO = SITUACAO_OS_ABERTO;
@@ -60,6 +65,7 @@ export const SITUACOES_OS: string[] = [
   SITUACAO_OS_ABERTO,
   SITUACAO_OS_EM_TRANSPORTE,
   SITUACAO_OS_NA_ASSISTENCIA,
+  SITUACAO_OS_NA_BANCADA,
   SITUACAO_OS_EM_TESTE,
   SITUACAO_OS_AGUARDANDO_PECA,
   SITUACAO_OS_AGUARDANDO_APROVACAO,
@@ -74,6 +80,7 @@ export const SITUACOES_OS: string[] = [
 
 export const SITUACOES_OS_FILTRO: { value: string; label: string }[] = [
   { value: SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO, label: 'Todas (exceto Concluído, Cancelado e placa)' },
+  { value: SITUACAO_OS_FILTRO_EXCETO_RETIRADA, label: 'Em fila (sem retirada, pagamento, concluído e placa)' },
   { value: '', label: 'Todas' },
   ...SITUACOES_OS
     .filter(s => s !== SITUACAO_OS_CELULAR_DA_LOJA)
@@ -88,6 +95,8 @@ const ALIASES: Record<string, string> = {
   'em andamento': SITUACAO_OS_NA_ASSISTENCIA,
   'na assistencia': SITUACAO_OS_NA_ASSISTENCIA,
   'na assistência': SITUACAO_OS_NA_ASSISTENCIA,
+  'na bancada': SITUACAO_OS_NA_BANCADA,
+  bancada: SITUACAO_OS_NA_BANCADA,
   assistencia: SITUACAO_OS_NA_ASSISTENCIA,
   assistência: SITUACAO_OS_NA_ASSISTENCIA,
   'em teste': SITUACAO_OS_EM_TESTE,
@@ -181,6 +190,14 @@ export function osSituacaoForaFiltroPadrao(situacao?: string | null): boolean {
     || s === SITUACAO_OS_CANCELADO
     || s === SITUACAO_OS_REPARO_AVANCADO_PLACA
   );
+}
+
+/** Fora da fila ativa: o padrão, mais retirada do cliente e pagamento pendente. */
+export function osSituacaoForaFiltroSemRetirada(situacao?: string | null): boolean {
+  const s = normalizarSituacaoOs(situacao);
+  return osSituacaoForaFiltroPadrao(s)
+    || s === SITUACAO_OS_AGUARDANDO_CLIENTE
+    || s === SITUACAO_OS_RETIRADO_AGUARDANDO_PAGAMENTO;
 }
 
 /** Técnico já definido pela situação. Reparo em placa fica com Rômulo (aceita o nome cadastrado). */
@@ -299,6 +316,18 @@ export function labelCategoriaCancelamento(id?: string | null): string {
   const texto = id?.trim();
   if (!texto) return '';
   return CATEGORIAS_CANCELAMENTO_OS.find(c => c.id === texto)?.nome ?? texto;
+}
+
+/** 2d 3h, 5h 10min, 12min ou agora. */
+export function formatarDuracaoOs(segundos?: number | null): string {
+  const total = Math.max(0, Math.floor(segundos ?? 0));
+  const dias = Math.floor(total / 86400);
+  const horas = Math.floor((total % 86400) / 3600);
+  const minutos = Math.floor((total % 3600) / 60);
+  if (dias > 0) return horas > 0 ? `${dias}d ${horas}h` : `${dias}d`;
+  if (horas > 0) return minutos > 0 ? `${horas}h ${minutos}min` : `${horas}h`;
+  if (minutos > 0) return `${minutos}min`;
+  return 'agora';
 }
 
 /** Data/hora de Brasília (+N dias) no formato datetime-local. */

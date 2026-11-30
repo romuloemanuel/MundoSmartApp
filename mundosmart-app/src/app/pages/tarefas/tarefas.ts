@@ -12,12 +12,20 @@ import { OrdensServicoService } from '../../services/ordens-servico';
 import { BlingOrdemServico } from '../../models/bling.models';
 import { equipamentoGridLabel } from '../../utils/os-grid-display.util';
 import { resumirProblemaOs } from '../../utils/os-painel-tv.util';
-import { agoraDataBrasil } from '../../utils/horario-brasil.util';
+import { agoraDataBrasil, formatarDatetimeLocalBrasil } from '../../utils/horario-brasil.util';
 import { siglaLojaOs } from '../../config/os-loja.config';
 import {
+  formatarDuracaoOs,
+  normalizarSituacaoOs,
+  SITUACAO_OS_AGUARDANDO_APROVACAO,
+  SITUACAO_OS_AGUARDANDO_PECA,
+  SITUACAO_OS_CONCLUIDO,
   SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO,
+  SITUACAO_OS_NA_ASSISTENCIA,
+  SITUACAO_OS_NA_BANCADA,
   SITUACAO_OS_REPARO_AVANCADO_PLACA,
 } from '../../config/os-situacao.config';
+import { OsSituacaoDialogService } from '../../services/os-situacao-dialog';
 import { osSituacaoCancelada, osSituacaoConcluida } from '../ordens-servico/os-situacao.util';
 
 interface CartaoQuadro {
@@ -85,6 +93,8 @@ export class TarefasPage implements OnInit {
   editEtapaCor = CORES_ETAPA[0];
 
   colunaSobre = '';
+  private readonly colunasOcultasKey = 'ms_tarefas_colunas_ocultas';
+  colunasOcultasIds = new Set<string>(this.lerColunasOcultas());
   arraste: CartaoQuadro | null = null;
   private suprimirClique = false;
   private ordemTicket = 0;
@@ -92,6 +102,14 @@ export class TarefasPage implements OnInit {
 
   get colunas(): QuadroColuna[] {
     return this.quadro === 'os' ? this.colunasOs : this.colunasTarefas;
+  }
+
+  get colunasVisiveis(): QuadroColuna[] {
+    return this.colunas.filter(c => !c.id || !this.colunasOcultasIds.has(c.id));
+  }
+
+  get colunasEscondidas(): QuadroColuna[] {
+    return this.colunas.filter(c => !!c.id && this.colunasOcultasIds.has(c.id));
   }
 
   set colunas(valor: QuadroColuna[]) {
@@ -103,14 +121,17 @@ export class TarefasPage implements OnInit {
     return this.appAuth.isAdmin() || !!this.meuTecnico;
   }
 
+  readonly osConcluida = osSituacaoConcluida;
   readonly cores = CORES_ETAPA;
   readonly hoje = agoraDataBrasil();
+  diaPronto = this.hoje;
 
   constructor(
     private tarefasService: TarefasService,
     private quadroService: QuadroService,
     private tecnicosService: TecnicosService,
     private osService: OrdensServicoService,
+    private situacaoDialog: OsSituacaoDialogService,
     public appAuth: AppAuthService,
   ) {}
 
@@ -159,6 +180,25 @@ export class TarefasPage implements OnInit {
     this.quadro = quadro;
     this.colunaSobre = '';
     if (quadro === 'os' && !this.osPedido) this.carregarQuadroOs();
+  }
+
+  alternarColunaOculta(coluna: QuadroColuna): void {
+    if (!coluna.id) return;
+    const proximo = new Set(this.colunasOcultasIds);
+    if (proximo.has(coluna.id)) proximo.delete(coluna.id);
+    else if (this.colunasVisiveis.length > 1) proximo.add(coluna.id);
+    else return;
+    this.colunasOcultasIds = proximo;
+    localStorage.setItem(this.colunasOcultasKey, JSON.stringify([...proximo]));
+  }
+
+  private lerColunasOcultas(): string[] {
+    try {
+      const salvo = JSON.parse(localStorage.getItem(this.colunasOcultasKey) || '[]');
+      return Array.isArray(salvo) ? salvo.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
   }
 
   cartoesDaColuna(colunaId: string): CartaoQuadro[] {
@@ -319,6 +359,7 @@ export class TarefasPage implements OnInit {
 
   permitirSoltar(event: DragEvent, colunaId: string): void {
     if (!this.arraste) return;
+    if (this.arraste.os && (this.osConcluida(this.arraste.os.situacao) || this.colunaEhProntoId(colunaId))) return;
     event.preventDefault();
     this.colunaSobre = colunaId;
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
@@ -331,7 +372,61 @@ export class TarefasPage implements OnInit {
     this.arraste = null;
     this.colunaSobre = '';
     if (!arraste || arraste.chave === antesChave) return;
+    if (arraste.os && (this.osConcluida(arraste.os.situacao) || this.colunaEhProntoId(colunaId))) return;
 
+    if (arraste.os && this.quadro === 'os') {
+      const nova = this.situacaoAoSoltar(colunaId, arraste.os.situacao);
+      if (nova && normalizarSituacaoOs(nova) !== normalizarSituacaoOs(arraste.os.situacao)) {
+        this.soltarOsComStatus(arraste, colunaId, antesChave, nova);
+        return;
+      }
+    }
+
+    this.concluirSoltar(arraste, colunaId, antesChave);
+  }
+
+  private soltarOsComStatus(arraste: CartaoQuadro, colunaId: string, antesChave: string | null, situacao: string): void {
+    const os = arraste.os;
+    if (!os?.id) return;
+    const mover = (prazo?: string) => {
+      this.osService.alterarSituacao(os.id!, situacao, undefined, prazo, os.tecnicoNome).subscribe({
+        next: () => {
+          os.situacao = situacao;
+          if (situacao === SITUACAO_OS_NA_BANCADA) os.ociosoEmAndamento = false;
+          this.concluirSoltar(arraste, colunaId, antesChave, () => {
+            this.osPedido = false;
+            this.carregarQuadroOs();
+          });
+        },
+      });
+    };
+    if (situacao === SITUACAO_OS_AGUARDANDO_PECA) {
+      this.situacaoDialog.openPrazo({ osLabel: this.rotuloOs(os) }).then(prazo => {
+        if (prazo) mover(prazo);
+      });
+      return;
+    }
+    mover();
+  }
+
+  private situacaoAoSoltar(colunaId: string, situacaoAtual?: string | null): string | null {
+    const coluna = this.colunasOs.find(c => c.id === colunaId);
+    const destino = this.situacaoDaColuna(coluna?.nome);
+    if (destino) return destino;
+    const atual = this.situacaoDaColuna(situacaoAtual);
+    return atual ? SITUACAO_OS_NA_ASSISTENCIA : null;
+  }
+
+  private situacaoDaColuna(nome?: string | null): string | null {
+    const texto = this.semAcento(nome);
+    if (!texto) return null;
+    if (texto === 'na bancada' || texto === this.semAcento(SITUACAO_OS_NA_BANCADA)) return SITUACAO_OS_NA_BANCADA;
+    if (texto.startsWith('aguardando peca')) return SITUACAO_OS_AGUARDANDO_PECA;
+    if (texto.startsWith('aguardando aprovacao')) return SITUACAO_OS_AGUARDANDO_APROVACAO;
+    return null;
+  }
+
+  private concluirSoltar(arraste: CartaoQuadro, colunaId: string, antesChave: string | null, aoConcluir?: () => void): void {
     const origemId = arraste.colunaId;
     const destino = this.cartoesColuna(colunaId, false).filter(c => c.chave !== arraste.chave);
     let index = destino.length;
@@ -341,14 +436,17 @@ export class TarefasPage implements OnInit {
     }
     if (origemId === colunaId) {
       const atual = this.cartoesColuna(origemId, false).findIndex(c => c.chave === arraste.chave);
-      if (index === atual) return;
+      if (index === atual) {
+        aoConcluir?.();
+        return;
+      }
     }
     destino.splice(index, 0, { ...arraste, colunaId });
     this.gravarOrdem(colunaId, destino);
     if (origemId !== colunaId) {
       this.gravarOrdem(origemId, this.cartoesColuna(origemId, false).filter(c => c.chave !== arraste.chave));
     }
-    this.persistirOrdem([origemId, colunaId]);
+    this.persistirOrdem([origemId, colunaId], aoConcluir);
   }
 
   limparArraste(): void {
@@ -386,14 +484,25 @@ export class TarefasPage implements OnInit {
     const atual = this.tecnicos.find(t => t.id === this.editDonoId);
     if (!atual?.id || nome.length < 2) return;
     this.salvandoDono = true;
+    const nomeAnterior = atual.nome;
     this.tecnicosService.atualizar(atual.id, nome, atual.ativo).subscribe({
       next: () => {
         this.salvandoDono = false;
         this.editDonoId = '';
+        this.aplicarNomeTecnico(atual.id!, nomeAnterior, nome);
         this.carregarTecnicos();
       },
       error: () => { this.salvandoDono = false; },
     });
+  }
+
+  private aplicarNomeTecnico(id: string, nomeAnterior: string, nomeNovo: string): void {
+    for (const os of this.ordens) {
+      if (this.mesmoNome(os.tecnicoNome, nomeAnterior)) os.tecnicoNome = nomeNovo;
+    }
+    for (const tarefa of this.tarefas) {
+      if (tarefa.donoId === id || this.mesmoNome(tarefa.donoNome, nomeAnterior)) tarefa.donoNome = nomeNovo;
+    }
   }
 
   alternarDono(tecnico: Tecnico): void {
@@ -519,6 +628,16 @@ export class TarefasPage implements OnInit {
     return os.numero ? `OS ${os.numero}` : `OS ${os.id}`;
   }
 
+  linhasTempo(os: BlingOrdemServico): string[] {
+    const linhas: string[] = [];
+    if (os.ociosoEmAndamento) linhas.push(`Ocioso há ${formatarDuracaoOs(os.segundosOcioso)}`);
+    else if ((os.segundosOcioso ?? 0) > 0) linhas.push(`Ocioso ${formatarDuracaoOs(os.segundosOcioso)}`);
+    if ((os.segundosNaBancada ?? 0) > 0) linhas.push(`Bancada ${formatarDuracaoOs(os.segundosNaBancada)}`);
+    if ((os.segundosAguardandoPeca ?? 0) > 0) linhas.push(`Peça ${formatarDuracaoOs(os.segundosAguardandoPeca)}`);
+    if ((os.segundosAguardandoAprovacao ?? 0) > 0) linhas.push(`Aprovação ${formatarDuracaoOs(os.segundosAguardandoAprovacao)}`);
+    return linhas;
+  }
+
   trackCartao(_i: number, cartao: CartaoQuadro): string {
     return cartao.chave;
   }
@@ -548,14 +667,19 @@ export class TarefasPage implements OnInit {
       posicoes: this.quadroService.listarOs(),
       fila: this.listarFilaOs(SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO),
       placa: this.listarFilaOs(SITUACAO_OS_REPARO_AVANCADO_PLACA),
+      prontas: this.listarConcluidasDoDia(),
     }).subscribe({
-      next: ({ colunas, posicoes, fila, placa }) => {
+      next: ({ colunas, posicoes, fila, placa, prontas }) => {
         this.colunasOs = this.ordenarColunas(colunas);
         this.posicoes = new Map((posicoes ?? []).filter(p => p.osId).map(p => [p.osId, { colunaId: p.colunaId, ordem: p.ordem }] as const));
         const mapa = new Map<number, BlingOrdemServico>();
         for (const os of [...fila, ...placa]) {
           if (os.id == null) continue;
           if (osSituacaoConcluida(os.situacao) || osSituacaoCancelada(os.situacao)) continue;
+          mapa.set(os.id, os);
+        }
+        for (const os of prontas) {
+          if (os.id == null || !this.concluidaNoDia(os)) continue;
           mapa.set(os.id, os);
         }
         this.ordens = [...mapa.values()];
@@ -610,9 +734,37 @@ export class TarefasPage implements OnInit {
     });
   }
 
+  mudarDiaPronto(dia: string): void {
+    const valor = /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : this.hoje;
+    if (valor === this.diaPronto) return;
+    this.diaPronto = valor;
+    this.listarConcluidasDoDia().subscribe({
+      next: prontas => {
+        const abertas = this.ordens.filter(os => !osSituacaoConcluida(os.situacao));
+        const doDia = prontas.filter(os => os.id != null && this.concluidaNoDia(os));
+        this.ordens = [...abertas, ...doDia];
+      },
+      error: () => {
+        this.erro = 'Não foi possível carregar as OS concluídas desse dia.';
+      },
+    });
+  }
+
+  private listarConcluidasDoDia() {
+    return this.listarPaginasOs({
+      situacao: SITUACAO_OS_CONCLUIDO,
+      dataConclusaoInicio: this.diaPronto,
+      dataConclusaoFim: this.diaPronto,
+    });
+  }
+
   private listarFilaOs(situacao: string) {
+    return this.listarPaginasOs({ situacao });
+  }
+
+  private listarPaginasOs(filtros: { situacao: string; dataConclusaoInicio?: string; dataConclusaoFim?: string }) {
     const tamanho = 100;
-    const buscar = (pagina: number) => this.osService.listar({ situacao, pagina, tamanhoPagina: tamanho });
+    const buscar = (pagina: number) => this.osService.listar({ ...filtros, pagina, tamanhoPagina: tamanho });
     return buscar(1).pipe(
       expand(res => {
         const pagina = res.pagina || 1;
@@ -663,7 +815,7 @@ export class TarefasPage implements OnInit {
     });
   }
 
-  private persistirOrdem(colunaIds: string[]): void {
+  private persistirOrdem(colunaIds: string[], aoConcluir?: () => void): void {
     const ticket = ++this.ordemTicket;
     const ids = new Set(colunaIds);
     const tarefas = this.tarefas.filter(t => t.id && ids.has(this.colunaIdDaTarefa(t)));
@@ -684,8 +836,11 @@ export class TarefasPage implements OnInit {
     }
     if (osItens.length) {
       this.quadroService.reordenarOs(osItens).subscribe({
+        next: () => aoConcluir?.(),
         error: () => { if (ticket === this.ordemTicket) this.carregarQuadro(); },
       });
+    } else {
+      aoConcluir?.();
     }
   }
 
@@ -694,10 +849,46 @@ export class TarefasPage implements OnInit {
     return achou?.id || this.colunasTarefas[0]?.id || '';
   }
 
+  colunaEhPronto(coluna: { id?: string; nome?: string }): boolean {
+    return this.semAcento(coluna.nome) === 'pronto';
+  }
+
+  textoColunaVazia(coluna: { nome?: string }): string {
+    if (!this.colunaEhPronto(coluna)) return 'Solte aqui';
+    return this.diaPronto === this.hoje ? 'Nenhuma OS concluída hoje' : 'Nenhuma OS concluída neste dia';
+  }
+
+  private colunaEhProntoId(colunaId: string): boolean {
+    return this.colunasOs.some(c => c.id === colunaId && this.colunaEhPronto(c));
+  }
+
+  private colunaPronto(): QuadroColuna | undefined {
+    return this.colunasOs.find(c => this.colunaEhPronto(c));
+  }
+
+  private concluidaNoDia(os: BlingOrdemServico): boolean {
+    if (!osSituacaoConcluida(os.situacao)) return false;
+    const dia = formatarDatetimeLocalBrasil(os.dataConclusao)?.slice(0, 10) || os.dataConclusao?.slice(0, 10);
+    return dia === this.diaPronto;
+  }
+
   private colunaIdDaOs(os: BlingOrdemServico): string {
+    if (osSituacaoConcluida(os.situacao)) return this.colunaPronto()?.id || '';
+    const peloStatus = this.colunaDoStatus(os.situacao);
+    if (peloStatus) return peloStatus;
     const salva = os.id != null ? this.posicoes.get(os.id) : undefined;
-    if (salva && this.colunasOs.some(c => c.id === salva.colunaId)) return salva.colunaId;
-    return this.colunasOs[0]?.id || '';
+    const salvaValida = salva
+      && this.colunasOs.some(c => c.id === salva.colunaId)
+      && !this.situacaoDaColuna(this.colunasOs.find(c => c.id === salva.colunaId)?.nome)
+      && !this.colunaEhProntoId(salva.colunaId);
+    if (salvaValida && salva) return salva.colunaId;
+    return this.colunasOs.find(c => !this.colunaEhPronto(c))?.id || '';
+  }
+
+  private colunaDoStatus(situacao?: string | null): string | null {
+    const alvo = this.situacaoDaColuna(normalizarSituacaoOs(situacao || ''));
+    if (!alvo) return null;
+    return this.colunasOs.find(c => this.situacaoDaColuna(c.nome) === alvo)?.id || null;
   }
 
   private tarefaVisivel(tarefa: Tarefa): boolean {

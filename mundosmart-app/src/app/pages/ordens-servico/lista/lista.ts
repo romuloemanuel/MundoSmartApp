@@ -20,6 +20,7 @@ import {
   clienteEhLojaMundoSmart,
   osEhLojaMundoSmart,
   osSituacaoForaFiltroPadrao,
+  osSituacaoForaFiltroSemRetirada,
   osPrecisaEscolherTecnico,
   osSituacaoExigeTecnico,
   resolverTecnicoFixo,
@@ -29,6 +30,7 @@ import {
 import {
   SITUACOES_OS_FILTRO,
   SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO,
+  SITUACAO_OS_FILTRO_EXCETO_RETIRADA,
   SITUACAO_OS_REPARO_AVANCADO_PLACA,
   SITUACAO_OS_CELULAR_DA_LOJA,
   situacaoPadraoPorLoja,
@@ -791,10 +793,11 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
     // Com filtro de urgência, busca um lote maior e filtra/pagina no cliente.
     const filtrandoUrgencia = !!this.filtroUrgencia;
     const numero = this.somenteDigitos(this.filtros.numero) || undefined;
-    const situacaoPadraoExcetoConcluido =
-      this.filtros.situacao === SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO;
+    const situacaoRecorte =
+      this.filtros.situacao === SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO
+      || this.filtros.situacao === SITUACAO_OS_FILTRO_EXCETO_RETIRADA;
     return {
-      situacao: numero && situacaoPadraoExcetoConcluido
+      situacao: numero && situacaoRecorte
         ? undefined
         : (this.filtros.situacao || undefined),
       nome: this.filtros.nome || undefined,
@@ -878,9 +881,15 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
 
     // Filtro padrão: não exibir Concluído, Cancelado nem Reparo avançado em placa.
     // Busca por número ignora esse recorte — a OS específica deve aparecer.
-    if (this.filtros.situacao === SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO && !this.filtros.numero?.trim()) {
+    if (!this.filtros.numero?.trim() && (
+      this.filtros.situacao === SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO
+      || this.filtros.situacao === SITUACAO_OS_FILTRO_EXCETO_RETIRADA
+    )) {
       const antes = lista.length;
-      lista = lista.filter(os => !osSituacaoForaFiltroPadrao(os.situacao));
+      const fora = this.filtros.situacao === SITUACAO_OS_FILTRO_EXCETO_RETIRADA
+        ? osSituacaoForaFiltroSemRetirada
+        : osSituacaoForaFiltroPadrao;
+      lista = lista.filter(os => !fora(os.situacao));
       removidosPadrao = antes - lista.length;
     }
 

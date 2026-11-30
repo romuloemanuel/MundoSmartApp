@@ -28,6 +28,13 @@
         <span *ngIf="!os.preferenciaContatoSelecionado">N&atilde;o</span>
       </div>
       <div><strong>Situação:</strong> <span class="badge">{{ os.situacao }}</span></div>
+      <div class="full">
+        <strong>Tempo nas etapas</strong>
+        <div>Ocioso aguardando o técnico: {{ os.ociosoEmAndamento ? 'há ' + duracao(os.segundosOcioso) : ((os.segundosOcioso ?? 0) > 0 ? duracao(os.segundosOcioso) : '—') }}</div>
+        <div>Na bancada: {{ (os.segundosNaBancada ?? 0) > 0 ? duracao(os.segundosNaBancada) : '—' }}</div>
+        <div>Aguardando peça: {{ (os.segundosAguardandoPeca ?? 0) > 0 ? duracao(os.segundosAguardandoPeca) : '—' }}</div>
+        <div>Aguardando aprovação: {{ (os.segundosAguardandoAprovacao ?? 0) > 0 ? duracao(os.segundosAguardandoAprovacao) : '—' }}</div>
+      </div>
       <div class="full" *ngIf="os.categoriaCancelamento">
         <strong>Categoria do cancelamento:</strong> {{ labelCategoriaCancelamento(os.categoriaCancelamento) }}
       </div>

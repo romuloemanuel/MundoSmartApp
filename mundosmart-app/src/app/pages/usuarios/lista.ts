@@ -32,6 +32,7 @@ import { avisarErroUsuario, avisarSucessoUsuario } from '../../services/user-fee
             <th>Login</th>
             <th>Perfil</th>
             <th>Loja (criação OS)</th>
+            <th>Técnico</th>
             <th>Status</th>
             <th></th>
           </tr>
@@ -42,6 +43,7 @@ import { avisarErroUsuario, avisarSucessoUsuario } from '../../services/user-fee
             <td>{{ u.usuario }}</td>
             <td>{{ u.role }}</td>
             <td>{{ u.lojaOrigem ? labelLoja(u.lojaOrigem) : 'Todas' }}</td>
+            <td>{{ nomeTecnico(u.tecnicoId) }}</td>
             <td>{{ u.ativo ? 'Ativo' : 'Inativo' }}</td>
             <td class="acoes">
               <button type="button" (click)="editar(u)">Editar</button>
@@ -79,11 +81,12 @@ import { avisarErroUsuario, avisarSucessoUsuario } from '../../services/user-fee
           <p class="campo-hint" *ngIf="form.role === 'Admin'">
             Admin cria e edita em todas as lojas; padrão de cadastro é Mococa (assistência).
           </p>
-          <label>Técnico vinculado (opcional)</label>
+          <label>Técnico desta conta</label>
           <select [(ngModel)]="form.tecnicoId" name="tecnicoId">
-            <option [ngValue]="null">—</option>
+            <option [ngValue]="null">Nenhum</option>
             <option *ngFor="let t of tecnicos" [ngValue]="t.id">{{ t.nome }}</option>
           </select>
+          <p class="campo-hint">A conta passa a ser esse técnico nas tarefas e na fila da assistência. Cada técnico fica em um usuário só.</p>
           <label class="check"><input type="checkbox" [(ngModel)]="form.ativo" name="ativo" [disabled]="editandoRoot" /> Ativo</label>
           <p class="erro" *ngIf="formErro">{{ formErro }}</p>
           <div class="modal-acoes">
@@ -152,6 +155,11 @@ export class UsuariosLista implements OnInit {
 
   labelLoja(cod: string): string {
     return labelLojaOs(cod);
+  }
+
+  nomeTecnico(id?: string | null): string {
+    if (!id) return '—';
+    return this.tecnicos.find(t => t.id === id)?.nome || '—';
   }
 
   carregar(): void {

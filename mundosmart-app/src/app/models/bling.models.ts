@@ -143,6 +143,13 @@ export interface BlingOrdemServico {
   dataEntrada?: string;
   /** Quando chegou na assistência — início do SLA/urgência. */
   dataInicioAssistencia?: string;
+  /** Segundos parado até o técnico colocar na bancada. */
+  segundosOcioso?: number;
+  /** Ainda está esperando o técnico começar. */
+  ociosoEmAndamento?: boolean;
+  segundosNaBancada?: number;
+  segundosAguardandoPeca?: number;
+  segundosAguardandoAprovacao?: number;
   /** Prazo esperado da peça (obrigatório em Aguardando Peça). */
   dataPrazoPeca?: string;
   /** Última alteração de situação — base do SLA/urgência. */

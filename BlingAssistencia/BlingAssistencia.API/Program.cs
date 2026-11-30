@@ -359,6 +359,7 @@ try
     var quadroColunas = app.Services.GetRequiredService<IQuadroColunaRepository>();
     await quadroColunas.EnsureIndexesAsync();
     await quadroColunas.GarantirPadraoAsync();
+    await quadroColunas.GarantirEtapasOsAsync();
     foreach (var coluna in await quadroColunas.ListarAsync(QuadroTipos.Tarefas))
     {
         if (!string.IsNullOrWhiteSpace(coluna.Chave) && !string.IsNullOrWhiteSpace(coluna.Id))

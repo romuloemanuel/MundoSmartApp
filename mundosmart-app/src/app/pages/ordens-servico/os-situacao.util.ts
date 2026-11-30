@@ -34,6 +34,7 @@ export {
   osEhLojaMundoSmart,
   NOME_CLIENTE_LOJA_MUNDO_SMART,
   osSituacaoForaFiltroPadrao,
+  osSituacaoForaFiltroSemRetirada,
   tecnicoFixoDaSituacao,
   resolverTecnicoFixo,
   osSituacaoAguardandoPeca,

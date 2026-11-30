@@ -15,6 +15,8 @@ public interface ITarefaRepository
     Task MoverColunaAsync(string colunaOrigemId, string colunaDestinoId, CancellationToken cancellationToken = default);
     Task MigrarColunaAsync(string colunaAntiga, string colunaNovaId, CancellationToken cancellationToken = default);
     Task<bool> ExcluirAsync(string id, CancellationToken cancellationToken = default);
+    /// <summary>Atualiza o nome do dono nas tarefas quando o técnico é renomeado.</summary>
+    Task RenomearDonoAsync(string donoId, string nomeAntigo, string nomeNovo, CancellationToken cancellationToken = default);
 }
 
 public readonly record struct TarefaOrdemItem(string Id, string Coluna, int Ordem);
@@ -106,6 +108,34 @@ public class TarefaRepository : ITarefaRepository
     {
         if (string.IsNullOrWhiteSpace(colunaAntiga) || colunaAntiga == colunaNovaId) return;
         await MoverColunaAsync(colunaAntiga, colunaNovaId, cancellationToken);
+    }
+
+    public async Task RenomearDonoAsync(
+        string donoId,
+        string nomeAntigo,
+        string nomeNovo,
+        CancellationToken cancellationToken = default)
+    {
+        var novo = (nomeNovo ?? "").Trim();
+        if (novo.Length == 0) return;
+        var update = Builders<TarefaData>.Update
+            .Set(x => x.DonoNome, novo)
+            .Set(x => x.AtualizadoEm, DateTime.UtcNow);
+        if (!string.IsNullOrWhiteSpace(donoId))
+            await _collection.UpdateManyAsync(x => x.DonoId == donoId, update, cancellationToken: cancellationToken);
+
+        var antigo = (nomeAntigo ?? "").Trim();
+        if (antigo.Length == 0 || string.Equals(antigo, novo, StringComparison.OrdinalIgnoreCase)) return;
+        var peloNome = await _collection.Find(x => x.DonoNome != null && x.DonoNome != "")
+            .Project(x => new { x.Id, x.DonoNome })
+            .ToListAsync(cancellationToken);
+        var ids = peloNome
+            .Where(x => string.Equals(x.DonoNome, antigo, StringComparison.OrdinalIgnoreCase))
+            .Select(x => x.Id)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .ToList();
+        if (ids.Count == 0) return;
+        await _collection.UpdateManyAsync(x => ids.Contains(x.Id), update, cancellationToken: cancellationToken);
     }
 
     public async Task<bool> ExcluirAsync(string id, CancellationToken cancellationToken = default)
