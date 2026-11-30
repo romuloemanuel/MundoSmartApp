@@ -6,6 +6,8 @@ public class BlingOrdemServico
     public string? Numero { get; set; }
     public string? Situacao { get; set; }
     public string? MotivoCancelamento { get; set; }
+    /// <summary>Id da categoria obrigatória no cancelamento.</summary>
+    public string? CategoriaCancelamento { get; set; }
     public DateTime? Data { get; set; }
     public DateTime? DataPrevista { get; set; }
     public DateTime? DataAtualizacao { get; set; }
@@ -37,6 +39,10 @@ public class BlingOrdemServico
     public decimal? Juros { get; set; }
     public bool? Retorno { get; set; }
     public string? MotivoRetorno { get; set; }
+    /// <summary>Id da categoria obrigatória no retorno.</summary>
+    public string? CategoriaRetorno { get; set; }
+    /// <summary>Na conclusão: true se o defeito era da peça já trocada. False cobra valor novo e deixa de contar como retorno.</summary>
+    public bool? RetornoDaPecaTrocada { get; set; }
     public string? ObservacoesInternas { get; set; }
     /// <summary>Loja de origem: MCC | ARCE | SJ | CJR</summary>
     public string? LojaOrigem { get; set; }

@@ -511,7 +511,7 @@ public class LojaRegrasTests
         var numeroOs = retido["osEntradaNumero"]?.GetValue<string>();
         Assert.False(string.IsNullOrWhiteSpace(numeroOs));
         var os = await Get($"/api/ordens-servico/{numeroOs}");
-        Assert.Equal("Aberto", os["situacao"]?.GetValue<string>());
+        Assert.Equal("Na assistência", os["situacao"]?.GetValue<string>());
         Assert.Equal("Mundo Smart", os["contato"]?["nome"]?.GetValue<string>());
         Assert.Equal(imei, os["imei"]?.GetValue<string>());
 

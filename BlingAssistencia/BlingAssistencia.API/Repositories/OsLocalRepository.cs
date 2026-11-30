@@ -163,6 +163,8 @@ public class OsLocalRepository : IOsLocalRepository
             .Include(x => x.Juros)
             .Include(x => x.TecnicoNome)
             .Include(x => x.Retorno)
+            .Include(x => x.MotivoRetorno)
+            .Include(x => x.CategoriaRetorno)
             .Include(x => x.PreferenciaContatoSelecionado)
             .Include(x => x.LojaOrigem)
             .Include(x => x.Itens);

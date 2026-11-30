@@ -101,6 +101,11 @@ export const routes: Routes = [
           { path: ':id', component: OrdensServicoForm, data: { somenteLeitura: true } },
         ],
       },
+      {
+        path: 'tarefas',
+        loadComponent: () => import('./pages/tarefas/tarefas').then(m => m.TarefasPage),
+        title: 'Tarefas',
+      },
       { path: 'historico-alteracoes', canActivate: [adminGuard], component: HistoricoAlteracoesPage },
       { path: 'comissoes', pathMatch: 'full', redirectTo: 'comissoes/assistencia' },
       { path: 'comissoes/assistencia', canActivate: [adminGuard], component: ComissoesPage, title: 'Comissão da assistência' },

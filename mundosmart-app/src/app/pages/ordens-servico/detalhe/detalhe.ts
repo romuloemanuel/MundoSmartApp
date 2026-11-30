@@ -6,6 +6,7 @@ import { BlingOrdemServico, BlingOrdemServicoItem } from '../../../models/bling.
 import { SenhaDispositivoField } from '../../../components/senha-dispositivo-field/senha-dispositivo-field';
 import { OsFotosPanel } from '../../../components/os-fotos-panel/os-fotos-panel';
 import { labelTipoServicoOs } from '../../../config/os-servico.config';
+import { labelCategoriaCancelamento, labelCategoriaRetorno } from '../../../config/os-situacao.config';
 import { labelPagamentoAcordadoOs } from '../../../config/os-pagamento.config';
 import { labelOrigemPeca } from '../../../config/os-peca-origem.config';
 import {
@@ -47,6 +48,8 @@ export class OrdensServicoDetalhe implements OnInit {
     );
   }
   readonly labelTipoServico = labelTipoServicoOs;
+  readonly labelCategoriaCancelamento = labelCategoriaCancelamento;
+  readonly labelCategoriaRetorno = labelCategoriaRetorno;
   readonly labelPagamentoAcordado = labelPagamentoAcordadoOs;
   readonly labelOrigemPeca = labelOrigemPeca;
 
@@ -96,11 +99,35 @@ export class OrdensServicoDetalhe implements OnInit {
     const osLabel = this.os.numero ? `OS #${this.os.numero}` : `OS #${this.os.id}`;
 
     let alertaPermanente: { informado: boolean; texto: string; valorInformado?: boolean; valor?: number } | undefined;
+    let revisaoRetorno: { categoria: string; motivo: string; daPecaTrocada: boolean; valorCobrado?: number } | undefined;
     if (osSituacaoConcluida(situacaoAjustada) && !osSituacaoConcluida(this.os.situacao)) {
       const celular = osSituacaoCelularDaLoja(this.os.situacao)
         || osEhLojaMundoSmart(this.os);
-      const conclusao = await this.situacaoDialog.openConcluir({ osLabel, celularDaLoja: celular });
+      const conclusao = await this.situacaoDialog.openConcluir({
+        osLabel,
+        celularDaLoja: celular,
+        retorno: this.os.retorno
+          ? { categoria: this.os.categoriaRetorno, descricao: this.os.motivoRetorno }
+          : undefined,
+      });
       if (!conclusao) return;
+      if (this.os.retorno && conclusao.motivoRetorno && conclusao.categoriaRetorno && conclusao.retornoDaPecaTrocada != null) {
+        revisaoRetorno = {
+          categoria: conclusao.categoriaRetorno,
+          motivo: conclusao.motivoRetorno,
+          daPecaTrocada: conclusao.retornoDaPecaTrocada,
+          valorCobrado: conclusao.valorCobrado,
+        };
+        this.os.categoriaRetorno = conclusao.categoriaRetorno;
+        this.os.motivoRetorno = conclusao.motivoRetorno;
+        this.os.retornoDaPecaTrocada = conclusao.retornoDaPecaTrocada;
+        if (!conclusao.retornoDaPecaTrocada) {
+          this.os.retorno = false;
+          this.os.valorAVista = conclusao.valorCobrado;
+          this.os.valorTotal = conclusao.valorCobrado;
+          this.os.valorTotalAcordado = conclusao.valorCobrado;
+        }
+      }
       if (celular) {
         alertaPermanente = {
           informado: true,
@@ -112,10 +139,12 @@ export class OrdensServicoDetalhe implements OnInit {
     }
 
     let motivoCancelamento: string | undefined;
+    let categoriaCancelamento: string | undefined;
     if (osSituacaoCancelada(situacaoAjustada) && !osSituacaoCancelada(this.os.situacao)) {
-      const motivo = await this.situacaoDialog.openCancelar({ osLabel });
-      if (!motivo) return;
-      motivoCancelamento = motivo;
+      const cancelamento = await this.situacaoDialog.openCancelar({ osLabel });
+      if (!cancelamento) return;
+      motivoCancelamento = cancelamento.motivo;
+      categoriaCancelamento = cancelamento.categoria;
     }
 
     let dataPrazoPeca: string | undefined;
@@ -148,10 +177,13 @@ export class OrdensServicoDetalhe implements OnInit {
       dataPrazoPeca,
       tecnicoNome,
       alertaPermanente,
+      categoriaCancelamento,
+      revisaoRetorno,
     ).subscribe({
       next: () => {
         this.os!.situacao = situacaoAjustada;
         if (motivoCancelamento) this.os!.motivoCancelamento = motivoCancelamento;
+        if (categoriaCancelamento) this.os!.categoriaCancelamento = categoriaCancelamento;
         if (dataPrazoPeca) this.os!.dataPrazoPeca = dataPrazoPeca;
         if (tecnicoNome) this.os!.tecnicoNome = tecnicoNome;
         this.alterandoSituacao = false;

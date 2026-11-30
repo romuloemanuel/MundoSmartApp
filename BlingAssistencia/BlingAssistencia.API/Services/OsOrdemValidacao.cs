@@ -38,7 +38,12 @@ public static class OsOrdemValidacao
         ValidarSenhaDispositivo(os);
 
         os.Situacao = OsSituacaoHelper.AjustarParaLoja(os.Situacao, os.LojaOrigem);
-        OsSituacaoHelper.ValidarMotivoCancelamento(os.Situacao, os.MotivoCancelamento);
+        os.CategoriaCancelamento = OsSituacaoHelper.ExigirCategoriaCancelamento(
+            os.Situacao,
+            os.CategoriaCancelamento,
+            os.MotivoCancelamento);
+        if (!OsSituacaoHelper.EhCancelada(os.Situacao))
+            os.MotivoCancelamento = null;
         OsSituacaoHelper.ValidarSituacaoPorLoja(os.Situacao, os.LojaOrigem);
         OsSituacaoHelper.ValidarCelularDaLoja(os.Situacao, os.Contato?.Nome, os.Contato?.Id);
 

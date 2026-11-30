@@ -28,8 +28,23 @@
         <span *ngIf="!os.preferenciaContatoSelecionado">N&atilde;o</span>
       </div>
       <div><strong>Situação:</strong> <span class="badge">{{ os.situacao }}</span></div>
+      <div class="full" *ngIf="os.categoriaCancelamento">
+        <strong>Categoria do cancelamento:</strong> {{ labelCategoriaCancelamento(os.categoriaCancelamento) }}
+      </div>
       <div class="full" *ngIf="os.motivoCancelamento">
-        <strong>Motivo do cancelamento:</strong> {{ os.motivoCancelamento }}
+        <strong>O que ocorreu:</strong> {{ os.motivoCancelamento }}
+      </div>
+      <div class="full" *ngIf="os.retorno && os.categoriaRetorno">
+        <strong>Categoria do retorno:</strong> {{ labelCategoriaRetorno(os.categoriaRetorno) }}
+      </div>
+      <div class="full" *ngIf="os.retorno && os.motivoRetorno">
+        <strong>Descrição do retorno:</strong> {{ os.motivoRetorno }}
+      </div>
+      <div class="full" *ngIf="os.retornoDaPecaTrocada === true">
+        <strong>Peça trocada:</strong> o defeito era da peça do retorno
+      </div>
+      <div class="full" *ngIf="os.retornoDaPecaTrocada === false">
+        <strong>Peça trocada:</strong> era outra peça. Não conta como retorno. Valor cobrado: {{ (os.valorAVista ?? os.valorTotal) | currency:'BRL' }}
       </div>
       <div *ngIf="os.tipoServico"><strong>Tipo de serviço:</strong> {{ labelTipoServico(os.tipoServico) }}</div>
       <div><strong>Equipamento:</strong> {{ os.equipamento }}</div>

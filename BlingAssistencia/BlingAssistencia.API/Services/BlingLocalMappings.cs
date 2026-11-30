@@ -65,6 +65,7 @@ internal static class BlingLocalMappings
             Numero = local.OsNumero,
             Situacao = OsSituacaoHelper.AjustarParaLoja(local.Situacao, local.LojaOrigem),
             MotivoCancelamento = local.MotivoCancelamento,
+            CategoriaCancelamento = local.CategoriaCancelamento,
             Data = local.Data ?? local.DataEntrada,
             DataPrevista = local.DataPrevista ?? local.DataPrevistaTermino,
             DataAtualizacao = local.DataAtualizacao,
@@ -86,6 +87,8 @@ internal static class BlingLocalMappings
             Juros = local.Juros,
             Retorno = local.Retorno,
             MotivoRetorno = local.MotivoRetorno,
+            CategoriaRetorno = local.CategoriaRetorno,
+            RetornoDaPecaTrocada = local.RetornoDaPecaTrocada,
             ObservacoesInternas = local.ObservacoesInternas,
             LojaOrigem = OsLojaHelper.Normalizar(local.LojaOrigem),
             Itens = local.Itens,
@@ -196,6 +199,9 @@ internal static class BlingLocalMappings
             ParcelasPagamento = local.ParcelasPagamento,
             Juros = local.Juros,
             Retorno = local.Retorno,
+            MotivoRetorno = local.MotivoRetorno,
+            CategoriaRetorno = local.CategoriaRetorno,
+            RetornoDaPecaTrocada = local.RetornoDaPecaTrocada,
             TecnicoNome = local.TecnicoNome,
             MarcaNome = local.MarcaNome,
             ModeloNome = local.ModeloNome,
@@ -261,7 +267,14 @@ internal static class BlingLocalMappings
         local.Imei = os.Imei;
         local.CpfCnpj = os.CpfCnpj;
         local.Retorno = os.Retorno ?? false;
-        local.MotivoRetorno = string.IsNullOrWhiteSpace(os.MotivoRetorno) ? null : os.MotivoRetorno.Trim();
+        local.RetornoDaPecaTrocada = os.RetornoDaPecaTrocada;
+        var guardaRetorno = local.Retorno || os.RetornoDaPecaTrocada == false;
+        local.CategoriaRetorno = guardaRetorno
+            ? OsRetornoCategorias.Canonico(os.CategoriaRetorno)
+            : null;
+        local.MotivoRetorno = guardaRetorno && !string.IsNullOrWhiteSpace(os.MotivoRetorno)
+            ? os.MotivoRetorno.Trim()
+            : null;
         local.ObservacoesInternas = os.ObservacoesInternas;
         local.LojaOrigem = OsLojaHelper.Normalizar(os.LojaOrigem);
         local.MarcaId = os.MarcaId;
@@ -325,6 +338,9 @@ internal static class BlingLocalMappings
         local.SenhaDispositivoTipo = string.IsNullOrWhiteSpace(os.SenhaDispositivoTipo) ? null : os.SenhaDispositivoTipo;
         local.SenhaDispositivo = string.IsNullOrWhiteSpace(os.SenhaDispositivo) ? null : os.SenhaDispositivo.Trim();
         local.Situacao = OsSituacaoHelper.AjustarParaLoja(os.Situacao, local.LojaOrigem);
+        local.CategoriaCancelamento = OsSituacaoHelper.EhCancelada(local.Situacao)
+            ? OsCancelamentoCategorias.Canonico(os.CategoriaCancelamento)
+            : null;
         local.MotivoCancelamento = OsSituacaoHelper.EhCancelada(local.Situacao)
             ? (string.IsNullOrWhiteSpace(os.MotivoCancelamento) ? null : os.MotivoCancelamento.Trim())
             : null;

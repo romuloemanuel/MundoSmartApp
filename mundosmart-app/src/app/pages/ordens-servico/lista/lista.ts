@@ -1281,6 +1281,8 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
     const situacaoNormalizada = ajustarSituacaoParaLoja(novaSituacao, os.lojaOrigem);
     const osLabel = os.numero ? `OS #${os.numero}` : `OS #${os.id}`;
     let motivoCancelamento: string | undefined;
+    let categoriaCancelamento: string | undefined;
+    let revisaoRetorno: { categoria: string; motivo: string; daPecaTrocada: boolean; valorCobrado?: number } | undefined;
     let dataPrazoPeca: string | undefined;
     let tecnicoNome: string | undefined;
 
@@ -1292,12 +1294,13 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
     };
 
     if (osSituacaoCancelada(situacaoNormalizada) && !osSituacaoCancelada(situacaoAnterior)) {
-      const motivo = await this.situacaoDialog.openCancelar({ osLabel });
-      if (!motivo) {
+      const cancelamento = await this.situacaoDialog.openCancelar({ osLabel });
+      if (!cancelamento) {
         reverterERecarregar();
         return;
       }
-      motivoCancelamento = motivo;
+      motivoCancelamento = cancelamento.motivo;
+      categoriaCancelamento = cancelamento.categoria;
     }
 
     if (osSituacaoAguardandoPeca(situacaoNormalizada) && !osSituacaoAguardandoPeca(situacaoAnterior)) {
@@ -1314,10 +1317,33 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
     if (osSituacaoConcluida(situacaoNormalizada) && !osSituacaoConcluida(situacaoAnterior)) {
       const celular = osSituacaoCelularDaLoja(situacaoAnterior)
         || osEhLojaMundoSmart(os);
-      const conclusao = await this.situacaoDialog.openConcluir({ osLabel, celularDaLoja: celular });
+      const conclusao = await this.situacaoDialog.openConcluir({
+        osLabel,
+        celularDaLoja: celular,
+        retorno: os.retorno
+          ? { categoria: os.categoriaRetorno, descricao: os.motivoRetorno }
+          : undefined,
+      });
       if (!conclusao) {
         reverterERecarregar();
         return;
+      }
+      if (os.retorno && conclusao.motivoRetorno && conclusao.categoriaRetorno && conclusao.retornoDaPecaTrocada != null) {
+        revisaoRetorno = {
+          categoria: conclusao.categoriaRetorno,
+          motivo: conclusao.motivoRetorno,
+          daPecaTrocada: conclusao.retornoDaPecaTrocada,
+          valorCobrado: conclusao.valorCobrado,
+        };
+        os.categoriaRetorno = conclusao.categoriaRetorno;
+        os.motivoRetorno = conclusao.motivoRetorno;
+        os.retornoDaPecaTrocada = conclusao.retornoDaPecaTrocada;
+        if (!conclusao.retornoDaPecaTrocada) {
+          os.retorno = false;
+          os.valorAVista = conclusao.valorCobrado;
+          os.valorTotal = conclusao.valorCobrado;
+          os.valorTotalAcordado = conclusao.valorCobrado;
+        }
       }
       if (celular) {
         alertaPermanente = {
@@ -1350,6 +1376,7 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
 
     os.situacao = situacaoNormalizada;
     if (motivoCancelamento) os.motivoCancelamento = motivoCancelamento;
+    if (categoriaCancelamento) os.categoriaCancelamento = categoriaCancelamento;
     this.erro = '';
     this.alterandoSituacaoId = os.id;
 
@@ -1360,6 +1387,8 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
       dataPrazoPeca,
       tecnicoNome,
       alertaPermanente,
+      categoriaCancelamento,
+      revisaoRetorno,
     ).subscribe({
       next: () => {
         this.alterandoSituacaoId = undefined;

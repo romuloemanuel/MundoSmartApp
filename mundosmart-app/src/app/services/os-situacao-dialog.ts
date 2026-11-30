@@ -8,17 +8,29 @@ export interface OsSituacaoDialogRequest {
   kind: OsSituacaoDialogKind;
   osLabel?: string | null;
   situacao?: string | null;
-  /** Prefill do motivo (cancelamento). */
+  /** Prefill da categoria (cancelamento). */
+  categoriaAtual?: string | null;
+  /** Prefill da descrição (cancelamento). */
   motivoAtual?: string | null;
   /** Dias padrão sugeridos no prazo de peça. */
   prazoDiasPadrao?: number;
   /** Celular da loja: a conclusão pergunta o problema permanente. */
   celularDaLoja?: boolean;
+  /** Retorno: a conclusão pede revisar a categoria e a descrição curta. */
+  retorno?: { categoria?: string | null; descricao?: string | null } | null;
 }
 
 export type OsSituacaoDialogResult =
-  | { kind: 'cancelar'; motivo: string }
-  | { kind: 'concluir'; alertaPermanente?: string; valorAssistencia?: number }
+  | { kind: 'cancelar'; categoria: string; motivo: string }
+  | {
+      kind: 'concluir';
+      alertaPermanente?: string;
+      valorAssistencia?: number;
+      categoriaRetorno?: string;
+      motivoRetorno?: string;
+      retornoDaPecaTrocada?: boolean;
+      valorCobrado?: number;
+    }
   | { kind: 'prazo'; dataPrazoPeca: string }
   | null;
 
@@ -31,24 +43,45 @@ export class OsSituacaoDialogService {
 
   openCancelar(opts: {
     osLabel?: string | null;
+    categoriaAtual?: string | null;
     motivoAtual?: string | null;
-  } = {}): Promise<string | null> {
+  } = {}): Promise<{ categoria: string; motivo: string } | null> {
     return this.open({
       kind: 'cancelar',
       osLabel: opts.osLabel,
       situacao: 'Cancelado',
+      categoriaAtual: opts.categoriaAtual,
       motivoAtual: opts.motivoAtual,
-    }).then(r => (r?.kind === 'cancelar' ? r.motivo : null));
+    }).then(r => (r?.kind === 'cancelar' ? { categoria: r.categoria, motivo: r.motivo } : null));
   }
 
-  openConcluir(opts: { osLabel?: string | null; celularDaLoja?: boolean } = {}): Promise<{ alertaPermanente: string; valorAssistencia: number } | null> {
+  openConcluir(opts: {
+    osLabel?: string | null;
+    celularDaLoja?: boolean;
+    retorno?: { categoria?: string | null; descricao?: string | null } | null;
+  } = {}): Promise<{
+    alertaPermanente: string;
+    valorAssistencia: number;
+    categoriaRetorno?: string;
+    motivoRetorno?: string;
+    retornoDaPecaTrocada?: boolean;
+    valorCobrado?: number;
+  } | null> {
     return this.open({
       kind: 'concluir',
       osLabel: opts.osLabel,
       situacao: 'Concluído',
       celularDaLoja: opts.celularDaLoja,
+      retorno: opts.retorno,
     }).then(r => (r?.kind === 'concluir'
-      ? { alertaPermanente: r.alertaPermanente ?? '', valorAssistencia: r.valorAssistencia ?? 0 }
+      ? {
+          alertaPermanente: r.alertaPermanente ?? '',
+          valorAssistencia: r.valorAssistencia ?? 0,
+          categoriaRetorno: r.categoriaRetorno,
+          motivoRetorno: r.motivoRetorno,
+          retornoDaPecaTrocada: r.retornoDaPecaTrocada,
+          valorCobrado: r.valorCobrado,
+        }
       : null));
   }
 

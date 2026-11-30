@@ -1,0 +1,292 @@
+<div class="kanban-page">
+  <header class="kanban-topo">
+    <div>
+      <h2>Tarefas</h2>
+      <p class="kanban-ajuda" *ngIf="quadro === 'tarefas' && appAuth.isAdmin()">
+        Tarefas dos colaboradores de {{ pessoaAtualNome }}. Marque uma tarefa como de ordem de serviço para os técnicos verem a fila uns dos outros. Segure o cartão e arraste para outra etapa.
+      </p>
+      <p class="kanban-ajuda" *ngIf="quadro === 'tarefas' && !appAuth.isAdmin() && meuTecnico">
+        Tarefas comuns são só suas. As de ordem de serviço ficam visíveis para todos os técnicos.
+      </p>
+      <p class="kanban-ajuda" *ngIf="quadro === 'tarefas' && !appAuth.isAdmin() && !meuTecnico">
+        Suas tarefas. Segure o cartão e arraste para outra etapa.
+      </p>
+      <p class="kanban-ajuda" *ngIf="quadro === 'os'">
+        Fila da assistência{{ pessoaId ? ' de ' + pessoaAtualNome : '' }}. Arraste para organizar o trabalho. A situação oficial da OS não muda aqui.
+      </p>
+      <p class="kanban-ajuda" *ngIf="!appAuth.isAdmin() && tecnicosProntos && !meuTecnico">
+        Seu usuário não está vinculado a um técnico. Peça a um administrador para vincular em Usuários.
+      </p>
+    </div>
+    <div class="kanban-acoes">
+      <button type="button" class="btn-secundario" (click)="carregarQuadro()">Atualizar</button>
+      <button type="button" class="btn-secundario" *ngIf="appAuth.isAdmin()" (click)="abrirEtapas()">Etapas</button>
+      <button type="button" class="btn-secundario" *ngIf="appAuth.isAdmin()" (click)="abrirDonos()">Donos</button>
+      <button type="button" *ngIf="quadro === 'tarefas'" (click)="abrirNova()" [disabled]="!podeCriarTarefa">Nova tarefa</button>
+    </div>
+  </header>
+
+  <div class="pessoas quadros">
+    <button type="button" [class.ativo]="quadro === 'tarefas'" (click)="verQuadro('tarefas')">Tarefas dos colaboradores</button>
+    <button type="button" *ngIf="podeVerQuadroOs" [class.ativo]="quadro === 'os'" (click)="verQuadro('os')">Ordens de serviço</button>
+  </div>
+
+  <div class="pessoas" *ngIf="appAuth.isAdmin()">
+    <button type="button" [class.ativo]="!pessoaId" (click)="verPessoa('')">Todos</button>
+    <button
+      type="button"
+      *ngFor="let tecnico of tecnicosAtivos"
+      [class.ativo]="pessoaId === tecnico.id"
+      (click)="verPessoa(tecnico.id || '')"
+    >{{ tecnico.nome }}</button>
+  </div>
+
+  <div class="kanban-barra">
+    <input
+      class="busca"
+      [(ngModel)]="busca"
+      name="busca"
+      [placeholder]="quadro === 'os' ? 'Buscar OS, cliente ou aparelho' : 'Buscar tarefa'"
+    />
+  </div>
+
+  <form class="criar-rapido" *ngIf="quadro === 'tarefas'" (ngSubmit)="criarRapida()">
+    <input
+      [(ngModel)]="tituloRapido"
+      name="tituloRapido"
+      placeholder="Nova tarefa na primeira etapa — escreva e pressione Enter"
+      maxlength="160"
+    />
+    <button type="submit" [disabled]="salvando || !podeCriarTarefa || !tituloRapido.trim()">Adicionar</button>
+  </form>
+
+  <p class="erro" *ngIf="erro">{{ erro }}</p>
+  <p class="carregando" *ngIf="carregando && !colunas.length">Carregando quadro...</p>
+  <p class="carregando" *ngIf="quadro === 'os' && !colunas.length && !erro">Carregando ordens de serviço...</p>
+
+  <div class="quadro" *ngIf="colunas.length">
+    <section
+      class="coluna"
+      *ngFor="let coluna of colunas"
+      [class.sobre]="colunaSobre === coluna.id"
+      (dragover)="permitirSoltar($event, coluna.id || '')"
+      (drop)="soltar($event, coluna.id || '', null)"
+    >
+      <header class="coluna-topo">
+        <span class="coluna-marca" [style.background]="coluna.cor"></span>
+        <h3 [title]="coluna.nome">{{ coluna.nome }}</h3>
+        <span class="coluna-qtd">{{ cartoesDaColuna(coluna.id || '').length }}</span>
+        <button type="button" class="btn-mais" *ngIf="quadro === 'tarefas'" (click)="abrirNova(coluna.id)" [disabled]="!podeCriarTarefa" title="Nova tarefa nesta etapa">+</button>
+      </header>
+      <div class="coluna-cards">
+        <article
+          class="card"
+          *ngFor="let cartao of cartoesDaColuna(coluna.id || ''); trackBy: trackCartao"
+          [class.card-os]="cartao.tipo === 'os'"
+          [class.emergencia]="cartao.tarefa?.prioridade === 'emergencia'"
+          [class.critico]="cartao.tarefa?.prioridade === 'critico'"
+          [class.atrasada]="cartao.tarefa && atrasada(cartao.tarefa)"
+          draggable="true"
+          (dragstart)="aoArrastar($event, cartao)"
+          (dragend)="limparArraste()"
+          (dragover)="permitirSoltar($event, coluna.id || '')"
+          (drop)="soltar($event, coluna.id || '', cartao.chave)"
+          (click)="cartao.tarefa && abrirEdicao(cartao.tarefa)"
+        >
+          <div class="card-arraste">
+            <span class="grip" aria-hidden="true">⋮⋮</span>
+            <span class="tipo" [class.tipo-os]="cartao.tipo === 'os' || cartao.tarefa?.sobreOs">{{ cartao.tipo === 'os' || cartao.tarefa?.sobreOs ? 'OS' : 'Tarefa' }}</span>
+            <strong *ngIf="cartao.tarefa">{{ cartao.tarefa.titulo }}</strong>
+            <strong *ngIf="cartao.os">{{ rotuloOs(cartao.os) }}</strong>
+            <span class="loja" *ngIf="cartao.os && loja(cartao.os)">{{ loja(cartao.os) }}</span>
+          </div>
+
+          <ng-container *ngIf="cartao.tarefa as tarefa">
+            <p class="card-desc" *ngIf="tarefa.descricao">{{ tarefa.descricao }}</p>
+            <div class="card-meta">
+              <span class="prioridade" [attr.data-prioridade]="tarefa.prioridade">{{ rotuloPrioridade(tarefa.prioridade) }}</span>
+              <span class="prazo" *ngIf="tarefa.prazo" [class.vencido]="atrasada(tarefa)">{{ formatarPrazo(tarefa.prazo) }}</span>
+              <span class="prazo" *ngIf="tarefa.sobreOs && nomeDono(tarefa)">{{ nomeDono(tarefa) }}</span>
+            </div>
+            <label class="dono" *ngIf="appAuth.isAdmin()" (click)="$event.stopPropagation()">
+              <span>Dono</span>
+              <select
+                draggable="false"
+                [ngModel]="tarefa.donoId || ''"
+                (ngModelChange)="trocarDonoTarefa(tarefa, $event)"
+                [name]="'dono-' + tarefa.id"
+              >
+                <option value="">Sem dono</option>
+                <option *ngFor="let tecnico of tecnicosAtivos" [value]="tecnico.id">{{ tecnico.nome }}</option>
+              </select>
+            </label>
+          </ng-container>
+
+          <ng-container *ngIf="cartao.os as os">
+            <p class="card-cliente">{{ os.contato?.nome || 'Sem cliente' }}</p>
+            <p class="card-desc">{{ equipamento(os) }}</p>
+            <p class="card-problema">{{ problema(os) }}</p>
+            <p class="situacao-os">{{ os.situacao }}</p>
+            <label class="dono" *ngIf="appAuth.isAdmin()" (click)="$event.stopPropagation()">
+              <span>Dono</span>
+              <select
+                draggable="false"
+                [ngModel]="os.tecnicoNome || ''"
+                (ngModelChange)="trocarDonoOs(os, $event)"
+                [name]="'tecnico-' + os.id"
+              >
+                <option value="">Sem dono</option>
+                <option *ngFor="let tecnico of tecnicosAtivos" [value]="tecnico.nome">{{ tecnico.nome }}</option>
+              </select>
+            </label>
+            <a class="abrir-os" draggable="false" [routerLink]="['/ordens-servico', os.id]" (click)="$event.stopPropagation()">Abrir OS</a>
+          </ng-container>
+        </article>
+        <p class="coluna-vazia" *ngIf="!cartoesDaColuna(coluna.id || '').length">Solte aqui</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="modal-backdrop" *ngIf="modalAberto" (click)="fecharModal()">
+  <form class="modal" (click)="$event.stopPropagation()" (ngSubmit)="salvarModal()">
+    <header class="modal-topo">
+      <h3>{{ rascunho.id ? 'Editar tarefa' : 'Nova tarefa' }}</h3>
+      <button type="button" class="btn-fechar" (click)="fecharModal()" aria-label="Fechar">✕</button>
+    </header>
+    <div class="modal-corpo">
+      <label>
+        Título
+        <input [(ngModel)]="rascunho.titulo" name="titulo" maxlength="160" required />
+      </label>
+      <label>
+        Descrição
+        <textarea [(ngModel)]="rascunho.descricao" name="descricao" rows="4" maxlength="4000"></textarea>
+      </label>
+      <label class="check-os" *ngIf="appAuth.isAdmin() || meuTecnico">
+        <input type="checkbox" [(ngModel)]="rascunho.sobreOs" name="sobreOs" [disabled]="tarefaAlheia(rascunho)" />
+        Tarefa de ordem de serviço, visível para todos os técnicos
+      </label>
+      <div class="modal-grade">
+        <label *ngIf="appAuth.isAdmin()">
+          Dono
+          <select [(ngModel)]="rascunho.donoId" name="donoId">
+            <option value="">Sem dono</option>
+            <option *ngFor="let tecnico of tecnicosAtivos" [value]="tecnico.id">{{ tecnico.nome }}</option>
+          </select>
+        </label>
+        <label>
+          Etapa
+          <select [(ngModel)]="rascunho.coluna" name="coluna">
+            <option *ngFor="let coluna of colunas" [value]="coluna.id">{{ coluna.nome }}</option>
+          </select>
+        </label>
+        <label>
+          Urgência
+          <select [(ngModel)]="rascunho.prioridade" name="prioridade">
+            <option value="normal">Normal</option>
+            <option value="critico">Crítico</option>
+            <option value="emergencia">Emergência</option>
+          </select>
+        </label>
+        <label>
+          Prazo
+          <input type="date" [(ngModel)]="rascunho.prazo" name="prazo" />
+        </label>
+      </div>
+      <p class="erro" *ngIf="erroForm">{{ erroForm }}</p>
+    </div>
+    <footer class="modal-rodape">
+      <button type="button" class="btn-perigo" *ngIf="rascunho.id && !tarefaAlheia(rascunho)" (click)="excluirEditando()" [disabled]="salvando">Excluir</button>
+      <span class="modal-espaco"></span>
+      <button type="button" class="btn-secundario" (click)="fecharModal()">Cancelar</button>
+      <button type="submit" [disabled]="salvando">{{ salvando ? 'Salvando...' : 'Salvar' }}</button>
+    </footer>
+  </form>
+</div>
+
+<div class="modal-backdrop" *ngIf="etapasAberto" (click)="etapasAberto = false">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <header class="modal-topo">
+      <h3>Etapas do quadro</h3>
+      <button type="button" class="btn-fechar" (click)="etapasAberto = false" aria-label="Fechar">✕</button>
+    </header>
+    <div class="modal-corpo">
+      <p class="kanban-ajuda">Etapas deste quadro. O quadro de tarefas e o de ordens de serviço têm colunas separadas. Só administrador edita.</p>
+      <form class="criar-rapido" (ngSubmit)="cadastrarEtapa()">
+        <input [(ngModel)]="novaEtapaNome" name="novaEtapaNome" placeholder="Nome da nova etapa" maxlength="40" />
+        <span class="cores">
+          <button
+            type="button"
+            *ngFor="let cor of cores"
+            class="cor"
+            [class.ativa]="novaEtapaCor === cor"
+            [style.background]="cor"
+            (click)="novaEtapaCor = cor"
+          ></button>
+        </span>
+        <button type="submit" [disabled]="salvandoEtapa || novaEtapaNome.trim().length < 2">Adicionar</button>
+      </form>
+      <ul class="donos-lista">
+        <li *ngFor="let coluna of colunas; let i = index">
+          <ng-container *ngIf="editEtapaId !== coluna.id">
+            <span class="coluna-marca" [style.background]="coluna.cor"></span>
+            <strong>{{ coluna.nome }}</strong>
+            <button type="button" class="btn-secundario" (click)="moverEtapa(coluna, -1)" [disabled]="i === 0">↑</button>
+            <button type="button" class="btn-secundario" (click)="moverEtapa(coluna, 1)" [disabled]="i === colunas.length - 1">↓</button>
+            <button type="button" class="btn-secundario" (click)="iniciarEdicaoEtapa(coluna)">Editar</button>
+            <button type="button" class="btn-perigo" (click)="excluirEtapa(coluna)" [disabled]="colunas.length <= 1">Excluir</button>
+          </ng-container>
+          <form class="dono-edicao" *ngIf="editEtapaId === coluna.id" (ngSubmit)="salvarEtapa()">
+            <input [(ngModel)]="editEtapaNome" name="editEtapaNome" maxlength="40" />
+            <span class="cores">
+              <button
+                type="button"
+                *ngFor="let cor of cores"
+                class="cor"
+                [class.ativa]="editEtapaCor === cor"
+                [style.background]="cor"
+                (click)="editEtapaCor = cor"
+              ></button>
+            </span>
+            <button type="submit" [disabled]="salvandoEtapa">Salvar</button>
+            <button type="button" class="btn-secundario" (click)="editEtapaId = ''">Cancelar</button>
+          </form>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" *ngIf="donosAberto" (click)="donosAberto = false">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <header class="modal-topo">
+      <h3>Donos</h3>
+      <button type="button" class="btn-fechar" (click)="donosAberto = false" aria-label="Fechar">✕</button>
+    </header>
+    <div class="modal-corpo">
+      <p class="kanban-ajuda">A visão por pessoa usa esta lista. O dono da tarefa e o técnico da OS são a mesma pessoa.</p>
+      <form class="criar-rapido" (ngSubmit)="cadastrarDono()">
+        <input [(ngModel)]="novoDono" name="novoDono" placeholder="Nome do novo dono" maxlength="80" />
+        <button type="submit" [disabled]="salvandoDono || novoDono.trim().length < 2">Cadastrar</button>
+      </form>
+      <ul class="donos-lista">
+        <li *ngFor="let tecnico of tecnicos">
+          <ng-container *ngIf="editDonoId !== tecnico.id">
+            <strong [class.inativo]="!tecnico.ativo">{{ tecnico.nome }}</strong>
+            <span class="dono-estado">{{ tecnico.ativo ? 'Ativo' : 'Inativo' }}</span>
+            <button type="button" class="btn-secundario" (click)="iniciarEdicaoDono(tecnico)">Editar</button>
+            <button type="button" class="btn-secundario" (click)="alternarDono(tecnico)" [disabled]="salvandoDono">
+              {{ tecnico.ativo ? 'Inativar' : 'Reativar' }}
+            </button>
+          </ng-container>
+          <form class="dono-edicao" *ngIf="editDonoId === tecnico.id" (ngSubmit)="salvarDono()">
+            <input [(ngModel)]="editDonoNome" name="editDonoNome" maxlength="80" />
+            <button type="submit" [disabled]="salvandoDono">Salvar</button>
+            <button type="button" class="btn-secundario" (click)="editDonoId = ''">Cancelar</button>
+          </form>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>

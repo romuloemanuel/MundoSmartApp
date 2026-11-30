@@ -44,7 +44,7 @@ export const CONTATO_IDS_LOJA_MUNDO_SMART: readonly number[] =
 /** Valor do filtro de lista: em andamento, sem Concluído, Cancelado e placa. */
 export const SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO = '__exceto_concluido__';
 
-/** Padrão para nova OS (todas as lojas). */
+/** Padrão das lojas que enviam o aparelho. Mococa abre já em Na assistência. */
 export const SITUACAO_OS_PADRAO = SITUACAO_OS_ABERTO;
 
 /** Dias padrão do prazo ao entrar em Aguardando Peça. */
@@ -131,8 +131,8 @@ export function lojaOsEhMococa(lojaOrigem?: string | null): boolean {
   return normalizarLojaOs(lojaOrigem) === LOJA_OS_MOCOCA;
 }
 
-export function situacaoPadraoPorLoja(_lojaOrigem?: string | null): string {
-  return SITUACAO_OS_PADRAO;
+export function situacaoPadraoPorLoja(lojaOrigem?: string | null): string {
+  return lojaOsEhMococa(lojaOrigem) ? SITUACAO_OS_NA_ASSISTENCIA : SITUACAO_OS_ABERTO;
 }
 
 export function osSituacaoPreAssistencia(situacao?: string | null): boolean {
@@ -264,6 +264,41 @@ export function ajustarSituacaoParaLoja(
   _lojaOrigem?: string | null,
 ): string {
   return normalizarSituacaoOs(situacao || SITUACAO_OS_PADRAO);
+}
+
+/** Categorias obrigatórias ao cancelar. O id é o valor gravado. */
+export const CATEGORIAS_CANCELAMENTO_OS: ReadonlyArray<{ id: string; nome: string }> = [
+  { id: 'problema_placa', nome: 'Problema de placa' },
+  { id: 'cliente_desistiu', nome: 'Cliente desistiu' },
+  { id: 'os_duplicada', nome: 'OS duplicada' },
+  { id: 'defeito_nao_confirmou', nome: 'Defeito não se confirmou' },
+  { id: 'garantia_nao_concedida', nome: 'Garantia não concedida e cliente desistiu' },
+  { id: 'falta_peca', nome: 'Falta de peça nos fornecedores' },
+];
+
+/** Categorias obrigatórias ao abrir um retorno. O id é o valor gravado. */
+export const CATEGORIAS_RETORNO_OS: ReadonlyArray<{ id: string; nome: string }> = [
+  { id: 'sensor_proximidade', nome: 'Sensor de proximidade' },
+  { id: 'touch_falhando', nome: 'Touch falhando' },
+  { id: 'touch_fantasma', nome: 'Touch fantasma' },
+  { id: 'nao_carrega', nome: 'Não carrega' },
+  { id: 'nao_segura_carga', nome: 'Não segura carga' },
+  { id: 'camera', nome: 'Câmera' },
+  { id: 'nfc', nome: 'NFC' },
+];
+
+export const DESCRICAO_RETORNO_MAX = 180;
+
+export function labelCategoriaRetorno(id?: string | null): string {
+  const texto = id?.trim();
+  if (!texto) return '';
+  return CATEGORIAS_RETORNO_OS.find(c => c.id === texto)?.nome ?? texto;
+}
+
+export function labelCategoriaCancelamento(id?: string | null): string {
+  const texto = id?.trim();
+  if (!texto) return '';
+  return CATEGORIAS_CANCELAMENTO_OS.find(c => c.id === texto)?.nome ?? texto;
 }
 
 /** Data/hora de Brasília (+N dias) no formato datetime-local. */

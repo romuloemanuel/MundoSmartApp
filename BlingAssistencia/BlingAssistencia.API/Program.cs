@@ -64,6 +64,9 @@ builder.Services.AddSingleton<IAssistenciaConfigService, AssistenciaConfigServic
 builder.Services.AddSingleton<IBlingConfigRepository, BlingConfigRepository>();
 builder.Services.AddSingleton<IBlingEffectiveSettings, BlingEffectiveSettings>();
 builder.Services.AddSingleton<ITecnicoRepository, TecnicoRepository>();
+builder.Services.AddSingleton<ITarefaRepository, TarefaRepository>();
+builder.Services.AddSingleton<IQuadroColunaRepository, QuadroColunaRepository>();
+builder.Services.AddSingleton<IOsQuadroRepository, OsQuadroRepository>();
 builder.Services.AddSingleton<IUsuarioRepository, UsuarioRepository>();
 builder.Services.AddSingleton<IPontoRepository, PontoRepository>();
 builder.Services.AddSingleton<IPontoService, PontoService>();
@@ -351,6 +354,17 @@ try
     await tecnicosRepo.EnsureIndexesAsync();
     await tecnicosRepo.GarantirSeedAsync(["Rômulo", "Liniker"]);
     Console.WriteLine("[MundoSmart API] Técnicos seed: Rômulo, Liniker.");
+    var tarefasRepo = app.Services.GetRequiredService<ITarefaRepository>();
+    await tarefasRepo.EnsureIndexesAsync();
+    var quadroColunas = app.Services.GetRequiredService<IQuadroColunaRepository>();
+    await quadroColunas.EnsureIndexesAsync();
+    await quadroColunas.GarantirPadraoAsync();
+    foreach (var coluna in await quadroColunas.ListarAsync(QuadroTipos.Tarefas))
+    {
+        if (!string.IsNullOrWhiteSpace(coluna.Chave) && !string.IsNullOrWhiteSpace(coluna.Id))
+            await tarefasRepo.MigrarColunaAsync(coluna.Chave, coluna.Id);
+    }
+    await app.Services.GetRequiredService<IOsQuadroRepository>().EnsureIndexesAsync();
     await app.Services.GetRequiredService<IReceitaBlingVendaRepository>().EnsureIndexesAsync();
     var controleCustoRepo = app.Services.GetRequiredService<IControleCustoRepository>();
     await controleCustoRepo.EnsureIndexesAsync();

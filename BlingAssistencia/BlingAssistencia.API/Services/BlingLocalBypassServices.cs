@@ -206,7 +206,8 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
         var local = BlingLocalMappings.DeOrdemServico(os);
         local.BlingId = id;
         local.OsNumero ??= id.ToString();
-        local.Situacao ??= OsSituacaoHelper.Aberto;
+        if (string.IsNullOrWhiteSpace(local.Situacao))
+            local.Situacao = OsSituacaoHelper.SituacaoPadraoPorLoja(local.LojaOrigem);
         if (OsSituacaoHelper.EhReparoAvancadoPlaca(local.Situacao))
             local.TecnicoNome = OsSituacaoHelper.ResolverTecnico(local.Situacao, local.TecnicoNome);
         local.DataEntrada ??= HorarioBrasil.Agora;
@@ -295,7 +296,7 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
         }).ToList(),
     };
 
-    public async Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false)
+    public async Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false, string? categoriaCancelamento = null, string? categoriaRetorno = null, string? motivoRetorno = null, bool? retornoDaPecaTrocada = null, decimal? valorCobrado = null)
     {
         var local = await _localRepo.ObterPorBlingIdAsync(id)
             ?? throw new KeyNotFoundException($"Ordem de Serviço {id} não encontrada.");
@@ -303,7 +304,7 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
             throw new KeyNotFoundException($"Ordem de Serviço {id} foi excluída.");
 
         situacao = OsSituacaoHelper.AjustarParaLoja(situacao, local.LojaOrigem);
-        OsSituacaoHelper.ValidarMotivoCancelamento(situacao, motivoCancelamento);
+        var categoria = OsSituacaoHelper.ExigirCategoriaCancelamento(situacao, categoriaCancelamento, motivoCancelamento);
         OsSituacaoHelper.ValidarSituacaoPorLoja(situacao, local.LojaOrigem);
         OsSituacaoHelper.ValidarCelularDaLoja(situacao, local.ContatoNome, local.ContatoId);
 
@@ -317,9 +318,12 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
             local.TecnicoNome = OsSituacaoHelper.ResolverTecnico(situacao, tecnicoNome ?? local.TecnicoNome);
         else if (!string.IsNullOrWhiteSpace(tecnicoNome))
             local.TecnicoNome = tecnicoNome.Trim();
-        local.MotivoCancelamento = OsSituacaoHelper.EhCancelada(situacao)
-            ? motivoCancelamento?.Trim()
-            : null;
+        local.CategoriaCancelamento = categoria;
+        local.MotivoCancelamento = categoria is null
+            ? null
+            : motivoCancelamento?.Trim();
+        if (local.Retorno && OsSituacaoHelper.EhConcluida(situacao) && !OsSituacaoHelper.EhConcluida(situacaoAnterior))
+            OsRetornoCategorias.AplicarConclusao(local, retornoDaPecaTrocada, valorCobrado, categoriaRetorno, motivoRetorno);
 
         if (OsSituacaoHelper.EhAguardandoPeca(situacao))
         {
@@ -334,10 +338,13 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
             await _osEstoque.EstornarBaixasAsync(local);
 
         await _localRepo.SalvarAsync(local);
+        var detalheSituacao = $"Situação: {situacaoAnterior} → {local.Situacao}";
+        if (!string.IsNullOrWhiteSpace(local.CategoriaCancelamento))
+            detalheSituacao += $" · {OsCancelamentoCategorias.Nome(local.CategoriaCancelamento)}";
         await _historico.RegistrarAsync(
             local,
             OsHistoricoAcoes.Situacao,
-            $"Situação: {situacaoAnterior} → {local.Situacao}");
+            detalheSituacao);
     }
 
     public async Task AlterarTecnicoAsync(long id, string? tecnicoNome)
@@ -412,8 +419,8 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
     {
         if (os.Retorno != true) return;
 
-        if (string.IsNullOrWhiteSpace(os.MotivoRetorno))
-            throw new ArgumentException("Informe o motivo do retorno.");
+        os.CategoriaRetorno = OsRetornoCategorias.Exigir(true, os.CategoriaRetorno, os.MotivoRetorno);
+        os.MotivoRetorno = os.MotivoRetorno?.Trim();
 
         if (!os.OsOriginalBlingId.HasValue && string.IsNullOrWhiteSpace(os.OsOriginalNumero))
             throw new ArgumentException("Selecione a OS original do retorno.");
@@ -584,7 +591,8 @@ public class BlingOrcamentoServiceLocalBypass : IBlingOrcamentoService
         var os = new BlingOrdemServico
         {
             Contato = local.Contato,
-            Situacao = OsSituacaoHelper.Aberto,
+            Situacao = OsSituacaoHelper.SituacaoPadraoPorLoja(
+                !string.IsNullOrWhiteSpace(lojaOrigem) ? lojaOrigem : local.LojaOrigem),
             LojaOrigem = OsLojaHelper.Normalizar(
                 !string.IsNullOrWhiteSpace(lojaOrigem) ? lojaOrigem : local.LojaOrigem),
             TipoServico = "orcamento",

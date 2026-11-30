@@ -30,6 +30,7 @@ const SIDEBAR_AUTO_FECHAR_ATE = 1400;
             [routerLinkActiveOptions]="matchOsLista"
             (click)="fecharMenuSeEstreito()"
           >Ordens de Servi&ccedil;o</a>
+          <a routerLink="/tarefas" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Tarefas</a>
           <div
             *ngIf="appAuth.isAdmin()"
             class="nav-grupo"

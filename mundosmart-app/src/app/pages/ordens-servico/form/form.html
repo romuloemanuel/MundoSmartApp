@@ -220,20 +220,37 @@
         </span>
       </div>
 
-      <div class="form-group full" *ngIf="os.situacao === 'Cancelado'">
-        <label>Motivo do cancelamento <span class="campo-obrigatorio" aria-hidden="true">*</span></label>
-        <textarea
-          [(ngModel)]="os.motivoCancelamento"
-          name="motivoCancelamento"
-          rows="2"
-          [readonly]="somenteLeitura"
-          placeholder="Descreva por que a OS foi cancelada"
-          required
-        ></textarea>
-        <p class="campo-erro" *ngIf="tentouSalvar && !os.motivoCancelamento?.trim()">
-          Informe o motivo do cancelamento.
-        </p>
-      </div>
+      <ng-container *ngIf="os.situacao === 'Cancelado'">
+        <div class="form-group full">
+          <label>Categoria do cancelamento <span class="campo-obrigatorio" aria-hidden="true">*</span></label>
+          <select
+            [(ngModel)]="os.categoriaCancelamento"
+            name="categoriaCancelamento"
+            [disabled]="somenteLeitura"
+            required
+          >
+            <option value="">Selecione</option>
+            <option *ngFor="let item of categoriasCancelamento" [value]="item.id">{{ item.nome }}</option>
+          </select>
+          <p class="campo-erro" *ngIf="tentouSalvar && !os.categoriaCancelamento">
+            Selecione a categoria do cancelamento.
+          </p>
+        </div>
+        <div class="form-group full">
+          <label>O que ocorreu <span class="campo-obrigatorio" aria-hidden="true">*</span></label>
+          <textarea
+            [(ngModel)]="os.motivoCancelamento"
+            name="motivoCancelamento"
+            rows="2"
+            [readonly]="somenteLeitura"
+            placeholder="Descreva o que aconteceu nesta OS"
+            required
+          ></textarea>
+          <p class="campo-erro" *ngIf="tentouSalvar && !os.motivoCancelamento?.trim()">
+            Descreva o que ocorreu no cancelamento.
+          </p>
+        </div>
+      </ng-container>
 
       <!-- Quem pode retirar (além do proprietário) -->
       <div class="os-subsection comunicacao-contato" *ngIf="os.contato?.id != null">
@@ -628,21 +645,36 @@
           <span class="toggle-text">Esta OS &eacute; um retorno de um reparo anterior</span>
         </label>
         <p class="campo-hint" *ngIf="retornoOrigemFixo">
-          Retorno criado a partir da OS #{{ os.osOriginalNumero }}. Preencha o motivo do retorno antes de salvar.
+          Retorno criado a partir da OS #{{ os.osOriginalNumero }}. Escolha a categoria e uma descrição curta antes de salvar.
         </p>
       </div>
 
       <div *ngIf="os.retorno" class="retorno-info">
         <div class="form-row">
+          <div class="form-group" [class.campo-invalido]="temErroCampo('categoriaRetorno')">
+            <label>Categoria do retorno <span class="campo-obrigatorio" aria-hidden="true">*</span></label>
+            <select
+              [(ngModel)]="os.categoriaRetorno"
+              name="categoriaRetorno"
+              [disabled]="somenteLeitura"
+              required
+            >
+              <option value="">Selecione</option>
+              <option *ngFor="let item of categoriasRetorno" [value]="item.id">{{ item.nome }}</option>
+            </select>
+            <span class="campo-erro" *ngIf="temErroCampo('categoriaRetorno')">{{ mensagemErroCampo('categoriaRetorno') }}</span>
+          </div>
           <div class="form-group" style="flex:2" [class.campo-invalido]="temErroCampo('motivoRetorno')">
-            <label>Motivo do retorno <span class="campo-obrigatorio" aria-hidden="true">*</span></label>
+            <label>Descrição curta <span class="campo-obrigatorio" aria-hidden="true">*</span></label>
             <textarea
               [(ngModel)]="os.motivoRetorno"
               name="motivoRetorno"
-              rows="3"
-              placeholder="Descreva por que o cliente está retornando com o aparelho"
+              rows="2"
+              [maxlength]="descricaoRetornoMax"
+              placeholder="Em poucas palavras, o que voltou"
               [readonly]="somenteLeitura"
             ></textarea>
+            <span class="campo-hint">{{ (os.motivoRetorno || '').length }}/{{ descricaoRetornoMax }}. Na conclusão será preciso editar ou confirmar este texto.</span>
             <span class="campo-erro" *ngIf="temErroCampo('motivoRetorno')">{{ mensagemErroCampo('motivoRetorno') }}</span>
           </div>
         </div>

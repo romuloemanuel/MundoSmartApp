@@ -87,6 +87,8 @@ export interface BlingOrdemServico {
   numero?: string;
   situacao?: string;
   motivoCancelamento?: string;
+  /** Id da categoria obrigatória no cancelamento. */
+  categoriaCancelamento?: string;
   data?: string;
   dataPrevista?: string;
   dataAtualizacao?: string;
@@ -123,6 +125,10 @@ export interface BlingOrdemServico {
   juros?: number;
   retorno?: boolean;
   motivoRetorno?: string;
+  /** Id da categoria obrigatória no retorno. */
+  categoriaRetorno?: string;
+  /** Conclusão: true se era a peça já trocada. False deixa de contar como retorno. */
+  retornoDaPecaTrocada?: boolean;
   observacoesInternas?: string;
   /** Loja de origem: MCC | ARCE | SJ | CJR */
   lojaOrigem?: string;

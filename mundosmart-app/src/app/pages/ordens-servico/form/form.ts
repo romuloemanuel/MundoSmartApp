@@ -58,6 +58,9 @@ import {
   osSituacaoCelularDaLoja,
   clienteEhLojaMundoSmart,
   osEhLojaMundoSmart,
+  CATEGORIAS_CANCELAMENTO_OS,
+  CATEGORIAS_RETORNO_OS,
+  DESCRICAO_RETORNO_MAX,
 } from '../../../config/os-situacao.config';
 import {
   LOJA_OS_PADRAO,
@@ -465,6 +468,9 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
   tipoDispositivoOs = 'Celular';
   readonly tiposDispositivo = TIPOS_DISPOSITIVO;
   readonly tiposServico = TIPOS_SERVICO_OS;
+  readonly categoriasCancelamento = CATEGORIAS_CANCELAMENTO_OS;
+  readonly categoriasRetorno = CATEGORIAS_RETORNO_OS;
+  readonly descricaoRetornoMax = DESCRICAO_RETORNO_MAX;
   readonly formasPagamentoAcordado: Array<'avista' | 'parcelado'> = ['avista', 'parcelado'];
   readonly garantiaMesesPadrao = 3;
   /** Valor de cada parcela (espelha total parcelado ÷ qtd; editável). */
@@ -595,7 +601,8 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
     formaPagamento: 'Forma de pagamento',
     senhaDispositivo: 'Tipo de senha do aparelho',
     tecnicoNome: 'Técnico responsável',
-    motivoRetorno: 'Motivo do retorno',
+    categoriaRetorno: 'Categoria do retorno',
+    motivoRetorno: 'Descrição do retorno',
     osOriginal: 'OS original',
   };
 
@@ -610,13 +617,14 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
     formaPagamento: 'Informe a forma de pagamento combinada.',
     senhaDispositivo: 'Selecione o tipo de senha do aparelho.',
     tecnicoNome: 'Selecione um técnico cadastrado.',
-    motivoRetorno: 'Informe o motivo do retorno.',
+    categoriaRetorno: 'Selecione a categoria do retorno.',
+    motivoRetorno: 'Descreva o retorno em poucas palavras.',
     osOriginal: 'Selecione a OS original do retorno.',
   };
 
   private readonly ordemCamposValidacao = [
     'cliente', 'modelo', 'tipoServico', 'senhaDispositivo', 'estadoTela', 'condicoesAparelho', 'defeito', 'riscoAcordado', 'formaPagamento',
-    'tecnicoNome', 'motivoRetorno', 'osOriginal',
+    'tecnicoNome', 'categoriaRetorno', 'motivoRetorno', 'osOriginal',
   ] as const;
 
   get errosCampos(): Record<string, boolean> {
@@ -639,7 +647,9 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
       erros['tecnicoNome'] = !this.tecnicoSelecionadoValido();
     }
     if (this.os.retorno) {
-      erros['motivoRetorno'] = !this.os.motivoRetorno?.trim();
+      erros['categoriaRetorno'] = !this.categoriasRetorno.some(item => item.id === this.os.categoriaRetorno);
+      const descricao = this.os.motivoRetorno?.trim() ?? '';
+      erros['motivoRetorno'] = !descricao || descricao.length > this.descricaoRetornoMax;
       erros['osOriginal'] = !this.os.osOriginalBlingId && !this.os.osOriginalNumero?.trim();
     }
     return erros;
@@ -696,6 +706,9 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
     }
     if (campo === 'senhaDispositivo') {
       return this.errosApiPorCampo[campo] || this.mensagemErroSenha();
+    }
+    if (campo === 'motivoRetorno' && (this.os.motivoRetorno?.trim().length ?? 0) > this.descricaoRetornoMax) {
+      return `A descrição do retorno deve ter no máximo ${this.descricaoRetornoMax} caracteres.`;
     }
     return this.errosApiPorCampo[campo] || this.mensagensPadraoCampos[campo] || 'Campo obrigatório.';
   }
@@ -1613,6 +1626,7 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
     if (!this.os.retorno) {
       this.os.osOriginalNumero = undefined;
       this.os.osOriginalBlingId = undefined;
+      this.os.categoriaRetorno = undefined;
       this.os.motivoRetorno = undefined;
       if (this.retornoOrigemFixo) {
         this.os.retorno = true;
@@ -2363,6 +2377,35 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
     return 'Selecione o tipo de senha do aparelho.';
   }
 
+  private abrirConclusao(osLabel: string, celularDaLoja: boolean) {
+    return this.situacaoDialog.openConcluir({
+      osLabel,
+      celularDaLoja,
+      retorno: this.os.retorno
+        ? { categoria: this.os.categoriaRetorno, descricao: this.os.motivoRetorno }
+        : undefined,
+    });
+  }
+
+  private aplicarRevisaoRetorno(conclusao: {
+    categoriaRetorno?: string;
+    motivoRetorno?: string;
+    retornoDaPecaTrocada?: boolean;
+    valorCobrado?: number;
+  }): void {
+    if (!this.os.retorno || conclusao.motivoRetorno == null || conclusao.retornoDaPecaTrocada == null) return;
+    this.os.categoriaRetorno = conclusao.categoriaRetorno;
+    this.os.motivoRetorno = conclusao.motivoRetorno;
+    this.os.retornoDaPecaTrocada = conclusao.retornoDaPecaTrocada;
+    if (conclusao.retornoDaPecaTrocada) return;
+    this.os.retorno = false;
+    this.retornoOrigemFixo = false;
+    this.os.valorAVista = conclusao.valorCobrado;
+    this.os.valorTotal = conclusao.valorCobrado;
+    this.os.valorTotalAcordado = conclusao.valorCobrado;
+    this.os.valorAPrazo = conclusao.valorCobrado;
+  }
+
   async onSituacaoChange(novaSituacao: string): Promise<void> {
     const anterior = this.os.situacao || situacaoPadraoPorLoja(this.os.lojaOrigem);
     const situacaoNormalizada = ajustarSituacaoParaLoja(novaSituacao, this.os.lojaOrigem);
@@ -2372,28 +2415,32 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
       : (this.os.id ? `OS #${this.os.id}` : 'Nova OS');
 
     if (osSituacaoCancelada(situacaoNormalizada) && !osSituacaoCancelada(anterior)) {
-      const motivo = await this.situacaoDialog.openCancelar({
+      const cancelamento = await this.situacaoDialog.openCancelar({
         osLabel,
+        categoriaAtual: this.os.categoriaCancelamento,
         motivoAtual: this.os.motivoCancelamento,
       });
-      if (!motivo) {
+      if (!cancelamento) {
         this.os.situacao = anterior;
         this.cdr.markForCheck();
         return;
       }
-      this.os.motivoCancelamento = motivo;
+      this.os.categoriaCancelamento = cancelamento.categoria;
+      this.os.motivoCancelamento = cancelamento.motivo;
     } else if (!osSituacaoCancelada(situacaoNormalizada)) {
+      this.os.categoriaCancelamento = undefined;
       this.os.motivoCancelamento = undefined;
     }
 
     if (osSituacaoConcluida(situacaoNormalizada) && !osSituacaoConcluida(anterior)) {
       const celular = this.exigeAlertaPermanente(anterior);
-      const conclusao = await this.situacaoDialog.openConcluir({ osLabel, celularDaLoja: celular });
+      const conclusao = await this.abrirConclusao(osLabel, celular);
       if (!conclusao) {
         this.os.situacao = anterior;
         this.cdr.markForCheck();
         return;
       }
+      this.aplicarRevisaoRetorno(conclusao);
       this.conclusaoConfirmada = true;
       this.alertaPermanenteColetado = celular;
       this.alertaPermanenteConclusao = conclusao.alertaPermanente;
@@ -2467,8 +2514,12 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
 
   onLojaOrigemChange(loja: string): void {
     if (this.lojaCriacaoTravada) return;
+    const anterior = this.os.lojaOrigem;
+    const eraPadrao = !this.os.id && (!this.os.situacao || this.os.situacao === situacaoPadraoPorLoja(anterior));
     this.os.lojaOrigem = normalizarLojaOs(loja);
-    this.os.situacao = ajustarSituacaoParaLoja(this.os.situacao, this.os.lojaOrigem);
+    this.os.situacao = eraPadrao
+      ? situacaoPadraoPorLoja(this.os.lojaOrigem)
+      : ajustarSituacaoParaLoja(this.os.situacao, this.os.lojaOrigem);
     this.reaplicarAcrescimoEstoqueNosItens();
   }
 
@@ -2544,7 +2595,12 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
       faltando.push('modelo do aparelho (obrigatório para peças)');
     }
     if (this.os.retorno) {
-      if (!this.os.motivoRetorno?.trim()) faltando.push('motivo do retorno');
+      if (!this.categoriasRetorno.some(item => item.id === this.os.categoriaRetorno)) {
+        faltando.push('categoria do retorno');
+      }
+      const descricao = this.os.motivoRetorno?.trim() ?? '';
+      if (!descricao) faltando.push('descrição do retorno');
+      else if (descricao.length > this.descricaoRetornoMax) faltando.push('descrição curta do retorno');
       if (!this.os.osOriginalBlingId && !this.os.osOriginalNumero?.trim()) {
         faltando.push('OS original do retorno');
       }
@@ -2559,8 +2615,9 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
       }
     }
 
-    if (osSituacaoCancelada(this.os.situacao) && !this.os.motivoCancelamento?.trim()) {
-      faltando.push('motivo do cancelamento');
+    if (osSituacaoCancelada(this.os.situacao)) {
+      if (!this.os.categoriaCancelamento?.trim()) faltando.push('categoria do cancelamento');
+      if (!this.os.motivoCancelamento?.trim()) faltando.push('descrição do que ocorreu');
     }
 
     if (osSituacaoAguardandoPeca(this.os.situacao) && !this.dataValida(this.os.dataPrazoPeca)) {
@@ -2602,8 +2659,9 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
         ? `OS #${this.os.numero}`
         : (this.os.id ? `OS #${this.os.id}` : 'esta OS');
       const celular = this.exigeAlertaPermanente(this.situacaoAoCarregar);
-      const conclusao = await this.situacaoDialog.openConcluir({ osLabel, celularDaLoja: celular });
+      const conclusao = await this.abrirConclusao(osLabel, celular);
       if (!conclusao) return;
+      this.aplicarRevisaoRetorno(conclusao);
       this.conclusaoConfirmada = true;
       this.alertaPermanenteColetado = celular;
       this.alertaPermanenteConclusao = conclusao.alertaPermanente;
@@ -2691,7 +2749,8 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
       [/defeito/i, 'defeito'],
       [/risco/i, 'riscoAcordado'],
       [/forma de pagamento/i, 'formaPagamento'],
-      [/motivo do retorno/i, 'motivoRetorno'],
+      [/categoria do retorno/i, 'categoriaRetorno'],
+      [/descri[cç][aã]o do retorno|motivo do retorno/i, 'motivoRetorno'],
       [/os original/i, 'osOriginal'],
     ];
     for (const [re, campo] of regras) {

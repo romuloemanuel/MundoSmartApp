@@ -102,7 +102,8 @@ public static class OsSituacaoHelper
         };
     }
 
-    public static string SituacaoPadraoPorLoja(string? _lojaOrigem) => Aberto;
+    public static string SituacaoPadraoPorLoja(string? lojaOrigem) =>
+        OsLojaHelper.Normalizar(lojaOrigem) == OsLojaHelper.Mococa ? NaAssistencia : Aberto;
 
     public static bool EhPreAssistencia(string? situacao)
     {
@@ -122,8 +123,8 @@ public static class OsSituacaoHelper
         return SituacoesExigemTecnico.Contains(s, StringComparer.OrdinalIgnoreCase);
     }
 
-    public static string AjustarParaLoja(string? situacao, string? _lojaOrigem) =>
-        string.IsNullOrWhiteSpace(situacao) ? Aberto : Normalizar(situacao);
+    public static string AjustarParaLoja(string? situacao, string? lojaOrigem) =>
+        string.IsNullOrWhiteSpace(situacao) ? SituacaoPadraoPorLoja(lojaOrigem) : Normalizar(situacao);
 
     public static void ValidarSituacaoPorLoja(string? _situacao, string? _lojaOrigem)
     {
@@ -255,11 +256,31 @@ public static class OsSituacaoHelper
     public static bool EhFiltroExcetoFinalizadas(string? situacao) =>
         EhFiltroExcetoConcluido(situacao);
 
-    public static void ValidarMotivoCancelamento(string? situacao, string? motivoCancelamento)
+    /// <summary>
+    /// Cancelamento exige categoria da lista e a descrição do que ocorreu.
+    /// Fora de cancelada, devolve null para limpar a categoria.
+    /// </summary>
+    public static string? ExigirCategoriaCancelamento(
+        string? situacao,
+        string? categoriaCancelamento,
+        string? motivoCancelamento)
     {
-        if (!EhCancelada(situacao)) return;
+        if (!EhCancelada(situacao)) return null;
+
+        var categoria = OsCancelamentoCategorias.Canonico(categoriaCancelamento);
+        if (categoria is null)
+            throw new ArgumentException("Selecione a categoria do cancelamento.");
         if (string.IsNullOrWhiteSpace(motivoCancelamento))
-            throw new ArgumentException("Informe o motivo do cancelamento.");
+            throw new ArgumentException("Descreva o que ocorreu no cancelamento.");
+        return categoria;
+    }
+
+    public static void ValidarMotivoCancelamento(
+        string? situacao,
+        string? motivoCancelamento,
+        string? categoriaCancelamento = null)
+    {
+        ExigirCategoriaCancelamento(situacao, categoriaCancelamento, motivoCancelamento);
     }
 
     public static bool DataUtilValida(DateTime? data) =>

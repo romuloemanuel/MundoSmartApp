@@ -2476,7 +2476,7 @@ public sealed class AparelhoLojaService : IAparelhoLojaService
                 Telefone = cliente.Telefone,
                 Celular = cliente.Celular,
             },
-            Situacao = OsSituacaoHelper.Aberto,
+            Situacao = OsSituacaoHelper.SituacaoPadraoPorLoja("MCC"),
             LojaOrigem = "MCC",
             TipoServico = "orcamento",
             MarcaId = modelo.MarcaId,

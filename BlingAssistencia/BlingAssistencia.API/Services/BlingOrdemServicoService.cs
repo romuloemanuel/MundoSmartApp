@@ -15,7 +15,7 @@ public interface IBlingOrdemServicoService
     Task<BlingOrdemServico> ObterAsync(long id);
     Task<BlingOrdemServico> CriarAsync(BlingOrdemServico os);
     Task<BlingOrdemServico> AtualizarAsync(long id, BlingOrdemServico os);
-    Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false);
+    Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false, string? categoriaCancelamento = null, string? categoriaRetorno = null, string? motivoRetorno = null, bool? retornoDaPecaTrocada = null, decimal? valorCobrado = null);
     Task AlterarTecnicoAsync(long id, string? tecnicoNome);
     Task JustificarAtrasoAsync(long id, string justificativaAtraso);
     Task ExcluirAsync(long id);
@@ -210,14 +210,14 @@ public class BlingOrdemServicoService : IBlingOrdemServicoService
         return atualizado;
     }
 
-    public async Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false)
+    public async Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false, string? categoriaCancelamento = null, string? categoriaRetorno = null, string? motivoRetorno = null, bool? retornoDaPecaTrocada = null, decimal? valorCobrado = null)
     {
         var local = await _localRepo.ObterPorBlingIdAsync(id);
         if (local is not null && OsSituacaoHelper.EhFinalizada(local.Situacao) && !permitirOsFinalizada)
             throw new InvalidOperationException("Não é possível alterar a situação de uma OS concluída ou cancelada.");
 
         situacao = OsSituacaoHelper.AjustarParaLoja(situacao, local?.LojaOrigem);
-        OsSituacaoHelper.ValidarMotivoCancelamento(situacao, motivoCancelamento);
+        var categoria = OsSituacaoHelper.ExigirCategoriaCancelamento(situacao, categoriaCancelamento, motivoCancelamento);
         OsSituacaoHelper.ValidarSituacaoPorLoja(situacao, local?.LojaOrigem);
 
         _bling.EnsureEnabled();
@@ -235,9 +235,12 @@ public class BlingOrdemServicoService : IBlingOrdemServicoService
                 local.TecnicoNome = OsSituacaoHelper.ResolverTecnico(situacao, tecnicoNome ?? local.TecnicoNome);
             else if (!string.IsNullOrWhiteSpace(tecnicoNome))
                 local.TecnicoNome = tecnicoNome.Trim();
-            local.MotivoCancelamento = OsSituacaoHelper.EhCancelada(situacao)
-                ? motivoCancelamento?.Trim()
-                : null;
+            local.CategoriaCancelamento = categoria;
+            local.MotivoCancelamento = categoria is null
+                ? null
+                : motivoCancelamento?.Trim();
+            if (local.Retorno && OsSituacaoHelper.EhConcluida(situacao) && !OsSituacaoHelper.EhConcluida(situacaoAnterior))
+                OsRetornoCategorias.AplicarConclusao(local, retornoDaPecaTrocada, valorCobrado, categoriaRetorno, motivoRetorno);
             if (OsSituacaoHelper.EhAguardandoPeca(situacao) && OsSituacaoHelper.DataUtilValida(dataPrazoPeca))
                 local.DataPrazoPeca = dataPrazoPeca;
             OsSituacaoHelper.AplicarDatasPorSituacao(local, situacaoAnterior);
@@ -360,6 +363,8 @@ public class BlingOrdemServicoService : IBlingOrdemServicoService
             Imei = os.Imei,
             CpfCnpj = os.CpfCnpj,
             Retorno = os.Retorno ?? false,
+            CategoriaRetorno = os.Retorno == true ? os.CategoriaRetorno : null,
+            MotivoRetorno = os.Retorno == true ? os.MotivoRetorno : null,
             DataConclusao = os.DataConclusao,
             ObservacoesInternas = os.ObservacoesInternas,
             MarcaId = os.MarcaId,

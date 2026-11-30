@@ -479,7 +479,12 @@ public class OrdensServicoController : ControllerBase
                 request.MotivoCancelamento,
                 request.DataPrazoPeca,
                 tecnicoNome,
-                permitirOsFinalizada: UsuarioEhAdminOuRoot());
+                permitirOsFinalizada: UsuarioEhAdminOuRoot(),
+                categoriaCancelamento: request.CategoriaCancelamento,
+                categoriaRetorno: request.CategoriaRetorno,
+                motivoRetorno: request.MotivoRetorno,
+                retornoDaPecaTrocada: request.RetornoDaPecaTrocada,
+                valorCobrado: request.ValorCobrado);
             return NoContent();
         }
         catch (UnauthorizedAccessException ex)
@@ -754,12 +759,17 @@ public class OrdensServicoController : ControllerBase
 public record AlterarSituacaoRequest(
     string Situacao,
     string? MotivoCancelamento = null,
+    string? CategoriaCancelamento = null,
     DateTime? DataPrazoPeca = null,
     string? TecnicoNome = null,
     bool AlertaPermanenteInformado = false,
     string? AlertaPermanente = null,
     bool ValorAssistenciaInformado = false,
-    decimal? ValorAssistencia = null);
+    decimal? ValorAssistencia = null,
+    string? CategoriaRetorno = null,
+    string? MotivoRetorno = null,
+    bool? RetornoDaPecaTrocada = null,
+    decimal? ValorCobrado = null);
 public record AlterarTecnicoRequest(string? TecnicoNome);
 public record JustificarAtrasoRequest(string JustificativaAtraso);
 public record AtualizarCategoriaFotoRequest(string? Categoria, string? DescricaoFoco = null);

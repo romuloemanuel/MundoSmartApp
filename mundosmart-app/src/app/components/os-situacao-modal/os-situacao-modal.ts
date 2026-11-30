@@ -7,6 +7,9 @@ import {
   OsSituacaoDialogRequest,
 } from '../../services/os-situacao-dialog';
 import {
+  CATEGORIAS_CANCELAMENTO_OS,
+  CATEGORIAS_RETORNO_OS,
+  DESCRICAO_RETORNO_MAX,
   PRAZO_AGUARDANDO_PECA_DIAS_PADRAO,
   prazoPecaPadraoDatetimeLocal,
 } from '../../config/os-situacao.config';
@@ -42,19 +45,27 @@ import { avisarErroUsuario } from '../../services/user-feedback.service';
           <ng-container [ngSwitch]="kind">
             <ng-container *ngSwitchCase="'cancelar'">
               <p class="modal-hint">
-                Informe o motivo do cancelamento. Essa informação fica registrada na OS.
+                Escolha a categoria e descreva o que ocorreu. As duas informações ficam registradas na OS.
               </p>
               <div class="form-group">
+                <label for="os-sit-categoria">
+                  Categoria <span class="campo-obrigatorio" aria-hidden="true">*</span>
+                </label>
+                <select id="os-sit-categoria" name="categoriaCancelamento" [(ngModel)]="categoria">
+                  <option value="">Selecione</option>
+                  <option *ngFor="let item of categorias" [value]="item.id">{{ item.nome }}</option>
+                </select>
+              </div>
+              <div class="form-group">
                 <label for="os-sit-motivo">
-                  Motivo <span class="campo-obrigatorio" aria-hidden="true">*</span>
+                  O que ocorreu <span class="campo-obrigatorio" aria-hidden="true">*</span>
                 </label>
                 <textarea
                   id="os-sit-motivo"
                   name="motivoCancelamento"
                   rows="4"
                   [(ngModel)]="motivo"
-                  placeholder="Ex.: cliente desistiu do reparo, orçamento não aprovado…"
-                  autofocus
+                  placeholder="Descreva o que aconteceu nesta OS"
                 ></textarea>
                 <p class="campo-erro" *ngIf="erro">{{ erro }}</p>
               </div>
@@ -70,6 +81,68 @@ import { avisarErroUsuario } from '../../services/user-feedback.service';
               <p class="modal-hint">
                 Confira se o serviço, as peças e o pagamento estão corretos antes de continuar.
               </p>
+              <ng-container *ngIf="retornoAtivo">
+                <div class="form-group">
+                  <label>
+                    O defeito era da peça que já tinha sido trocada?
+                    <span class="campo-obrigatorio" aria-hidden="true">*</span>
+                  </label>
+                  <label class="escolha">
+                    <input type="radio" name="pecaTrocada" value="sim" [(ngModel)]="pecaTrocada" />
+                    Sim, é retorno dessa peça
+                  </label>
+                  <label class="escolha">
+                    <input type="radio" name="pecaTrocada" value="nao" [(ngModel)]="pecaTrocada" />
+                    Não, foi outra peça
+                  </label>
+                  <p class="campo-hint-inline" *ngIf="pecaTrocada === 'nao'">
+                    A OS deixa de contar como retorno e o valor abaixo será cobrado.
+                  </p>
+                  <label for="os-sit-valor-retorno" *ngIf="pecaTrocada === 'nao'">
+                    Novo valor a cobrar <span class="campo-obrigatorio" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    *ngIf="pecaTrocada === 'nao'"
+                    id="os-sit-valor-retorno"
+                    type="number"
+                    name="valorCobrado"
+                    min="0.01"
+                    step="0.01"
+                    [(ngModel)]="valorCobrado"
+                    placeholder="0,00"
+                  />
+                </div>
+                <p class="modal-hint">
+                  Revise o retorno. Altere a descrição ou confirme que ela está correta.
+                </p>
+                <div class="form-group">
+                  <label for="os-sit-cat-retorno">
+                    Categoria do retorno <span class="campo-obrigatorio" aria-hidden="true">*</span>
+                  </label>
+                  <select id="os-sit-cat-retorno" name="categoriaRetorno" [(ngModel)]="categoriaRetorno">
+                    <option value="">Selecione</option>
+                    <option *ngFor="let item of categoriasRetorno" [value]="item.id">{{ item.nome }}</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="os-sit-desc-retorno">
+                    Descrição curta <span class="campo-obrigatorio" aria-hidden="true">*</span>
+                  </label>
+                  <textarea
+                    id="os-sit-desc-retorno"
+                    name="motivoRetorno"
+                    rows="3"
+                    [maxlength]="descricaoRetornoMax"
+                    [(ngModel)]="motivoRetorno"
+                    placeholder="Em poucas palavras, o que voltou"
+                  ></textarea>
+                  <p class="campo-hint-inline">{{ motivoRetorno.length }}/{{ descricaoRetornoMax }}</p>
+                  <label class="escolha">
+                    <input type="checkbox" name="descricaoRetornoConfirmada" [(ngModel)]="descricaoRetornoConfirmada" />
+                    A descrição está correta
+                  </label>
+                </div>
+              </ng-container>
               <div class="form-group" *ngIf="celularDaLoja">
                 <label>
                   Este celular da loja ficou com problema permanente?
@@ -110,8 +183,8 @@ import { avisarErroUsuario } from '../../services/user-feedback.service';
                 <p class="campo-hint-inline">
                   Mão de obra da assistência. Não entra no custo de compra do aparelho.
                 </p>
-                <p class="campo-erro" *ngIf="erro">{{ erro }}</p>
               </div>
+              <p class="campo-erro" *ngIf="erro">{{ erro }}</p>
             </ng-container>
 
             <ng-container *ngSwitchCase="'prazo'">
@@ -216,7 +289,8 @@ import { avisarErroUsuario } from '../../services/user-feedback.service';
       border: 1px solid #bbf7d0;
     }
     .modal-destaque p { margin: 0; }
-    .form-group { margin: 0; }
+    .form-group { margin: 0 0 14px; }
+    .form-group:last-child { margin-bottom: 0; }
     .form-group label {
       display: block;
       font-size: 13px;
@@ -233,7 +307,7 @@ import { avisarErroUsuario } from '../../services/user-feedback.service';
     }
     .campo-obrigatorio { color: #dc2626; }
     label[for="os-sit-valor"] { margin-top: 12px; }
-    textarea, input[type="number"] {
+    textarea, select, input[type="number"] {
       width: 100%;
       padding: 10px 12px;
       font-size: 14px;
@@ -245,7 +319,7 @@ import { avisarErroUsuario } from '../../services/user-feedback.service';
       font-family: inherit;
       resize: vertical;
     }
-    textarea:focus, input[type="number"]:focus {
+    textarea:focus, select:focus, input[type="number"]:focus {
       outline: none;
       border-color: #2563eb;
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
@@ -297,7 +371,18 @@ export class OsSituacaoModal implements OnInit, OnDestroy {
   kind: 'cancelar' | 'concluir' | 'prazo' = 'concluir';
   osLabel = '';
   situacao = '';
+  readonly categorias = CATEGORIAS_CANCELAMENTO_OS;
+  readonly categoriasRetorno = CATEGORIAS_RETORNO_OS;
+  readonly descricaoRetornoMax = DESCRICAO_RETORNO_MAX;
+  categoria = '';
   motivo = '';
+  retornoAtivo = false;
+  categoriaRetorno = '';
+  motivoRetorno = '';
+  descricaoRetornoOriginal = '';
+  descricaoRetornoConfirmada = false;
+  pecaTrocada: '' | 'sim' | 'nao' = '';
+  valorCobrado: number | null = null;
   celularDaLoja = false;
   teveProblema: '' | 'sim' | 'nao' = '';
   alertaTexto = '';
@@ -343,7 +428,15 @@ export class OsSituacaoModal implements OnInit, OnDestroy {
     this.kind = req.kind;
     this.osLabel = req.osLabel?.trim() || '';
     this.situacao = req.situacao?.trim() || '';
+    this.categoria = req.categoriaAtual?.trim() || '';
     this.motivo = req.motivoAtual?.trim() || '';
+    this.retornoAtivo = !!req.retorno;
+    this.categoriaRetorno = req.retorno?.categoria?.trim() || '';
+    this.motivoRetorno = req.retorno?.descricao?.trim() || '';
+    this.descricaoRetornoOriginal = this.motivoRetorno;
+    this.descricaoRetornoConfirmada = false;
+    this.pecaTrocada = '';
+    this.valorCobrado = null;
     this.celularDaLoja = !!req.celularDaLoja;
     this.teveProblema = '';
     this.alertaTexto = '';
@@ -356,14 +449,20 @@ export class OsSituacaoModal implements OnInit, OnDestroy {
 
   confirmar(): void {
     if (this.kind === 'cancelar') {
+      const categoria = this.categoria.trim();
       const texto = this.motivo.trim();
+      if (!this.categorias.some(item => item.id === categoria)) {
+        this.erro = 'Selecione a categoria do cancelamento.';
+        avisarErroUsuario(this.erro);
+        return;
+      }
       if (!texto) {
-        this.erro = 'Informe o motivo do cancelamento.';
+        this.erro = 'Descreva o que ocorreu no cancelamento.';
         avisarErroUsuario(this.erro);
         return;
       }
       this.aberto = false;
-      this.dialog.complete({ kind: 'cancelar', motivo: texto });
+      this.dialog.complete({ kind: 'cancelar', categoria, motivo: texto });
       return;
     }
 
@@ -381,6 +480,9 @@ export class OsSituacaoModal implements OnInit, OnDestroy {
       });
       return;
     }
+
+    const revisao = this.revisarRetorno();
+    if (revisao === null) return;
 
     if (this.celularDaLoja) {
       if (this.teveProblema !== 'sim' && this.teveProblema !== 'nao') {
@@ -405,12 +507,66 @@ export class OsSituacaoModal implements OnInit, OnDestroy {
         kind: 'concluir',
         alertaPermanente: this.teveProblema === 'sim' ? texto : '',
         valorAssistencia: valor,
+        ...revisao,
       });
       return;
     }
 
     this.aberto = false;
-    this.dialog.complete({ kind: 'concluir' });
+    this.dialog.complete({ kind: 'concluir', ...revisao });
+  }
+
+  private revisarRetorno(): {
+    categoriaRetorno: string;
+    motivoRetorno: string;
+    retornoDaPecaTrocada: boolean;
+    valorCobrado?: number;
+  } | null | undefined {
+    if (!this.retornoAtivo) return undefined;
+    if (this.pecaTrocada !== 'sim' && this.pecaTrocada !== 'nao') {
+      this.erro = 'Informe se o defeito era da peça que já tinha sido trocada.';
+      avisarErroUsuario(this.erro);
+      return null;
+    }
+    let valorCobrado: number | undefined;
+    if (this.pecaTrocada === 'nao') {
+      const valor = Number(this.valorCobrado);
+      if (this.valorCobrado === null || !Number.isFinite(valor) || valor <= 0) {
+        this.erro = 'Informe o novo valor a cobrar. Esta OS não será contada como retorno.';
+        avisarErroUsuario(this.erro);
+        return null;
+      }
+      valorCobrado = valor;
+    }
+    const categoria = this.categoriaRetorno.trim();
+    const texto = this.motivoRetorno.trim();
+    if (!this.categoriasRetorno.some(item => item.id === categoria)) {
+      this.erro = 'Selecione a categoria do retorno.';
+      avisarErroUsuario(this.erro);
+      return null;
+    }
+    if (!texto) {
+      this.erro = 'Descreva o retorno em poucas palavras.';
+      avisarErroUsuario(this.erro);
+      return null;
+    }
+    if (texto.length > this.descricaoRetornoMax) {
+      this.erro = `A descrição do retorno deve ter no máximo ${this.descricaoRetornoMax} caracteres.`;
+      avisarErroUsuario(this.erro);
+      return null;
+    }
+    const mudou = texto !== this.descricaoRetornoOriginal;
+    if (!mudou && !this.descricaoRetornoConfirmada) {
+      this.erro = 'Edite a descrição do retorno ou confirme que ela está correta.';
+      avisarErroUsuario(this.erro);
+      return null;
+    }
+    return {
+      categoriaRetorno: categoria,
+      motivoRetorno: texto,
+      retornoDaPecaTrocada: this.pecaTrocada === 'sim',
+      valorCobrado,
+    };
   }
 
   cancelar(): void {

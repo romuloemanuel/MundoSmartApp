@@ -122,6 +122,12 @@ public class OsLocalData
     [BsonElement("motivoRetorno")]
     public string? MotivoRetorno { get; set; }
 
+    [BsonElement("categoriaRetorno")]
+    public string? CategoriaRetorno { get; set; }
+
+    [BsonElement("retornoDaPecaTrocada")]
+    public bool? RetornoDaPecaTrocada { get; set; }
+
     [BsonElement("osNumero")]
     public string? OsNumero { get; set; }
 
@@ -244,6 +250,9 @@ public class OsLocalData
 
     [BsonElement("motivoCancelamento")]
     public string? MotivoCancelamento { get; set; }
+
+    [BsonElement("categoriaCancelamento")]
+    public string? CategoriaCancelamento { get; set; }
 
     [BsonElement("observacoesInternas")]
     public string? ObservacoesInternas { get; set; }
