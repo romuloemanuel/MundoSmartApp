@@ -1,0 +1,241 @@
+<div class="precos">
+  <header>
+    <p class="eyebrow">Vendas de celulares</p>
+    <h1>Cadastro de preço</h1>
+    <p class="sub">
+      O vendedor usa esses preços só para analisar o aparelho.
+      O valor de um aparelho bom vale para a loja. A depreciação é de cada modelo, característica por característica.
+    </p>
+  </header>
+
+  <p class="hint" *ngIf="carregando">Carregando cadastro…</p>
+
+  <section class="painel">
+    <h2>Preço de um aparelho bom</h2>
+    <p class="hint">Valor de venda deste modelo, nesta capacidade, sem defeito.</p>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Marca</label>
+        <select [ngModel]="marcaId" (ngModelChange)="onMarca($event)" name="marcaPreco">
+          <option value="">Selecione…</option>
+          <option *ngFor="let marca of marcas" [value]="marca.id">{{ marca.nome }}</option>
+        </select>
+      </div>
+      <div class="form-group grow">
+        <label>Modelo</label>
+        <ng-container *ngIf="marcaId as id">
+          <app-autocomplete-criavel
+            *ngFor="let chave of [id + '-' + modeloKey]"
+            placeholder="Digite o modelo"
+            [buscarFn]="buscarModeloFn"
+            [permitirCriar]="false"
+            [limiteConsulta]="500"
+            [valorInicial]="modelo?.nome"
+            [valorInicialId]="modelo?.id"
+            [valorInicialMarcaId]="modelo?.marcaId"
+            [valorInicialMarcaNome]="modelo?.marcaNome"
+            (itemSelecionadoChange)="onModelo($event)"
+          />
+        </ng-container>
+        <p class="hint" *ngIf="!marcaId">Escolha a marca para buscar o modelo.</p>
+      </div>
+      <div class="form-group">
+        <label>Configuração</label>
+        <select [ngModel]="configuracao" (ngModelChange)="onConfiguracao($event)" name="configPreco">
+          <option *ngFor="let item of configuracoes" [value]="item">{{ item }}</option>
+        </select>
+      </div>
+      <div class="form-group valor">
+        <label>Valor</label>
+        <input
+          [(ngModel)]="valorCadastro"
+          name="valorCadastro"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="Ex.: 4000"
+        />
+      </div>
+    </div>
+    <button type="button" (click)="salvarPreco()" [disabled]="salvando">Salvar preço</button>
+  </section>
+
+  <section class="painel">
+    <h2>Preços cadastrados</h2>
+    <p class="hint" *ngIf="!precos.length">Nenhum preço cadastrado ainda.</p>
+    <div class="rolagem" *ngIf="precos.length">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th>Aparelho</th>
+            <th>Capacidade</th>
+            <th class="num">Valor</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let preco of precosOrdenados">
+            <td>{{ preco.marca }} {{ preco.modelo }}</td>
+            <td>{{ preco.configuracao }}</td>
+            <td class="num">{{ dinheiro(preco.valorBom) }}</td>
+            <td class="acoes">
+              <button type="button" class="link" (click)="usarPreco(preco)">Editar</button>
+              <button type="button" class="link perigo" (click)="excluirPreco(preco)">Excluir</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="painel">
+    <h2>Depreciação por modelo</h2>
+    <p class="hint">
+      Cada característica tira um percentual do valor de um aparelho bom deste modelo.
+      A bateria acompanha a saúde: cada ponto abaixo de 100% tira o percentual informado, e a bateria não original soma o extra.
+    </p>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Marca</label>
+        <select [ngModel]="depMarcaId" (ngModelChange)="onDepMarca($event)" name="marcaDepreciacao">
+          <option value="">Selecione…</option>
+          <option *ngFor="let marca of marcas" [value]="marca.id">{{ marca.nome }}</option>
+        </select>
+      </div>
+      <div class="form-group grow">
+        <label>Modelo</label>
+        <ng-container *ngIf="depMarcaId as id">
+          <app-autocomplete-criavel
+            *ngFor="let chave of [id + '-' + depModeloKey]"
+            placeholder="Digite o modelo"
+            [buscarFn]="buscarModeloDepFn"
+            [permitirCriar]="false"
+            [limiteConsulta]="500"
+            [valorInicial]="depModelo?.nome"
+            [valorInicialId]="depModelo?.id"
+            [valorInicialMarcaId]="depModelo?.marcaId"
+            [valorInicialMarcaNome]="depModelo?.marcaNome"
+            (itemSelecionadoChange)="onDepModelo($event)"
+          />
+        </ng-container>
+        <p class="hint" *ngIf="!depMarcaId">Escolha a marca para buscar o modelo.</p>
+      </div>
+    </div>
+    <p class="hint" *ngIf="depModelo && !depreciacaoAtual">
+      Este modelo ainda não tem depreciação própria. O formulário começa pelo padrão da loja. Salve para valer só para ele.
+    </p>
+    <p class="hint" *ngIf="depreciacaoAtual">Depreciação já cadastrada para este modelo. Salvar substitui a anterior.</p>
+    <div class="grade-ajuste">
+      <label>
+        A cada 1% abaixo de 100
+        <input
+          type="number"
+          min="0"
+          max="5"
+          step="0.1"
+          [(ngModel)]="depRascunho.percentualPorPonto"
+          name="depPorPonto"
+        />
+      </label>
+      <label>
+        Se não for original
+        <input
+          type="number"
+          min="0"
+          max="80"
+          step="0.5"
+          [(ngModel)]="depRascunho.adicionalNaoOriginal"
+          name="depNaoOriginal"
+        />
+      </label>
+      <label *ngFor="let item of depRascunho.itens">
+        {{ item.nome }}
+        <input
+          type="number"
+          min="0"
+          max="80"
+          step="0.5"
+          [(ngModel)]="item.percentual"
+          [name]="'dep-' + item.id"
+        />
+      </label>
+    </div>
+    <p class="hint">{{ exemploDepreciacao }}</p>
+    <button type="button" (click)="salvarDepreciacao()" [disabled]="salvando">Salvar depreciação deste modelo</button>
+  </section>
+
+  <section class="painel">
+    <h2>Modelos com depreciação</h2>
+    <p class="hint" *ngIf="!depreciacoes.length">Nenhum modelo com depreciação própria. Enquanto isso, a análise usa o padrão da loja.</p>
+    <div class="rolagem" *ngIf="depreciacoes.length">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th>Modelo</th>
+            <th class="num">A cada 1%</th>
+            <th class="num">Não original</th>
+            <th class="num" *ngFor="let item of rascunho.itens">{{ item.nome }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of depreciacoesOrdenadas">
+            <td>{{ item.marca }} {{ item.modelo }}</td>
+            <td class="num">{{ percentual(item.percentualPorPonto) }}</td>
+            <td class="num">{{ percentual(item.adicionalNaoOriginal) }}</td>
+            <td class="num" *ngFor="let caracteristica of item.itens">{{ percentual(caracteristica.percentual) }}</td>
+            <td class="acoes">
+              <button type="button" class="link" (click)="usarDepreciacao(item)">Editar</button>
+              <button type="button" class="link perigo" (click)="excluirDepreciacao(item)">Excluir</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="painel">
+    <h2>Padrão da loja</h2>
+    <p class="hint">
+      Vale só para o modelo que ainda não tem depreciação própria.
+      Cada ponto de saúde abaixo de 100% tira um percentual do valor de um aparelho bom.
+      Bateria não original soma o extra. As outras características têm percentual fixo.
+    </p>
+    <div class="grade-ajuste">
+      <label>
+        A cada 1% abaixo de 100
+        <input
+          type="number"
+          min="0"
+          max="5"
+          step="0.1"
+          [(ngModel)]="rascunho.percentualPorPonto"
+          name="porPonto"
+        />
+      </label>
+      <label>
+        Se não for original
+        <input
+          type="number"
+          min="0"
+          max="80"
+          step="0.5"
+          [(ngModel)]="rascunho.adicionalNaoOriginal"
+          name="naoOriginal"
+        />
+      </label>
+      <label *ngFor="let item of rascunho.itens">
+        {{ item.nome }}
+        <input
+          type="number"
+          min="0"
+          max="80"
+          step="0.5"
+          [(ngModel)]="item.percentual"
+          [name]="'pct-' + item.id"
+        />
+      </label>
+    </div>
+    <p class="hint">{{ exemploBateria }}</p>
+    <button type="button" (click)="salvarRegras()" [disabled]="salvando">Salvar padrão da loja</button>
+  </section>
+</div>

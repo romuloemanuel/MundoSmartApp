@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using MundoSmart.BlingAssistencia.API.Models.Mongo;
 using MundoSmart.BlingAssistencia.API.Repositories;
+using MundoSmart.BlingAssistencia.API.Services;
 
 namespace MundoSmart.BlingAssistencia.API.Controllers;
 
@@ -164,11 +165,11 @@ public class TarefasController : ControllerBase
         TecnicoData? tecnico = null;
         if (!string.IsNullOrWhiteSpace(usuario.TecnicoId))
             tecnico = await _tecnicos.ObterAsync(usuario.TecnicoId);
-        if (tecnico is null && !string.IsNullOrWhiteSpace(usuario.Nome))
-            tecnico = await _tecnicos.ObterPorNomeAtivoAsync(usuario.Nome);
+        if (tecnico is null || !tecnico.Ativo)
+            tecnico = TecnicoDaConta.Achar(await _tecnicos.ListarAsync(apenasAtivos: true), usuario.Nome);
 
         return tecnico is null
-            ? new EscopoDono(true, false, null, null)
+            ? new EscopoDono(true, false, null, usuario.Nome)
             : new EscopoDono(true, !tecnico.ApenasTarefas, tecnico.Id, tecnico.Nome);
     }
 
@@ -185,8 +186,8 @@ public class TarefasController : ControllerBase
 
     private static bool EhDonoDireto(TarefaData tarefa, EscopoDono escopo)
     {
-        if (string.IsNullOrEmpty(escopo.DonoId)) return false;
-        if (!string.IsNullOrEmpty(tarefa.DonoId)
+        if (!string.IsNullOrEmpty(escopo.DonoId)
+            && !string.IsNullOrEmpty(tarefa.DonoId)
             && string.Equals(tarefa.DonoId, escopo.DonoId, StringComparison.Ordinal))
             return true;
         return NomesIguais(tarefa.DonoNome, escopo.DonoNome);

@@ -81,12 +81,12 @@ import { avisarErroUsuario, avisarSucessoUsuario } from '../../services/user-fee
           <p class="campo-hint" *ngIf="form.role === 'Admin'">
             Admin cria e edita em todas as lojas; padrão de cadastro é Mococa (assistência).
           </p>
-          <label>Técnico desta conta</label>
+          <label>Pessoa desta conta</label>
           <select [(ngModel)]="form.tecnicoId" name="tecnicoId">
-            <option [ngValue]="null">Nenhum</option>
-            <option *ngFor="let t of tecnicos" [ngValue]="t.id">{{ t.nome }}</option>
+            <option [ngValue]="null">Nenhuma</option>
+            <option *ngFor="let t of tecnicos" [ngValue]="t.id">{{ rotuloPessoa(t) }}</option>
           </select>
-          <p class="campo-hint">A conta passa a ser esse técnico nas tarefas e na fila da assistência. Cada técnico fica em um usuário só.</p>
+          <p class="campo-hint">A conta vê as tarefas dessa pessoa. Quem é técnico também entra na ordem de serviço. Quem é só tarefa comum não entra na OS.</p>
           <label class="check"><input type="checkbox" [(ngModel)]="form.ativo" name="ativo" [disabled]="editandoRoot" /> Ativo</label>
           <p class="erro" *ngIf="formErro">{{ formErro }}</p>
           <div class="modal-acoes">
@@ -148,7 +148,7 @@ export class UsuariosLista implements OnInit {
   ngOnInit(): void {
     this.carregar();
     this.tecnicosService.listar().subscribe({
-      next: t => (this.tecnicos = t.filter(item => !item.apenasTarefas)),
+      next: t => (this.tecnicos = t ?? []),
       error: () => (this.tecnicos = []),
     });
   }
@@ -159,7 +159,12 @@ export class UsuariosLista implements OnInit {
 
   nomeTecnico(id?: string | null): string {
     if (!id) return '—';
-    return this.tecnicos.find(t => t.id === id)?.nome || '—';
+    const pessoa = this.tecnicos.find(t => t.id === id);
+    return pessoa ? this.rotuloPessoa(pessoa) : '—';
+  }
+
+  rotuloPessoa(tecnico: { nome: string; apenasTarefas?: boolean }): string {
+    return tecnico.apenasTarefas ? `${tecnico.nome} — só tarefa comum` : tecnico.nome;
   }
 
   carregar(): void {

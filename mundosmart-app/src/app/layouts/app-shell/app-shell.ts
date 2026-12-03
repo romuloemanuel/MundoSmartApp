@@ -81,6 +81,8 @@ const SIDEBAR_AUTO_FECHAR_ATE = 1400;
             </button>
             <div class="nav-submenu" *ngIf="submenuCelularesAberto">
               <a routerLink="/vendas-celulares/estoque" routerLinkActive="active" (click)="aoClicarItemCelulares()">Estoque</a>
+              <a routerLink="/vendas-celulares/precificar" routerLinkActive="active" (click)="aoClicarItemCelulares()">Precificar</a>
+              <a *ngIf="appAuth.isAdmin()" routerLink="/vendas-celulares/precos" routerLinkActive="active" (click)="aoClicarItemCelulares()">Preços</a>
               <a routerLink="/vendas-celulares/compra" routerLinkActive="active" (click)="aoClicarItemCelulares()">Compra</a>
               <a routerLink="/vendas-celulares/venda" routerLinkActive="active" (click)="aoClicarItemCelulares()">Venda</a>
               <a routerLink="/vendas-celulares/troca" routerLinkActive="active" (click)="aoClicarItemCelulares()">Troca</a>

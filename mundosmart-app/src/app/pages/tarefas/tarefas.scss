@@ -1,16 +1,11 @@
 :host {
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 112px);
-  min-height: 520px;
+  display: block;
 }
 
 .kanban-page {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  min-height: 0;
-  flex: 1;
 }
 
 .kanban-topo {
@@ -227,11 +222,10 @@
 
 .quadro {
   display: flex;
+  align-items: stretch;
   gap: 12px;
   overflow-x: auto;
-  overflow-y: hidden;
-  min-height: 0;
-  flex: 1;
+  overflow-y: visible;
   padding-bottom: 6px;
 }
 
@@ -240,7 +234,7 @@
   width: 280px;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  min-height: 280px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
@@ -382,7 +376,8 @@
 }
 
 .coluna-cards {
-  overflow-y: auto;
+  overflow: visible;
+  flex: 1;
   padding: 4px 10px 12px;
   display: flex;
   flex-direction: column;
@@ -677,19 +672,10 @@
 }
 
 @media (max-width: 720px) {
-  :host {
-    height: auto;
-    min-height: 70vh;
-  }
-
   .kanban-topo,
   .modal-grade {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .quadro {
-    overflow-y: visible;
   }
 }

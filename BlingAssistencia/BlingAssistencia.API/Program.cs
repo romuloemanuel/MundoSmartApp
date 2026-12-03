@@ -60,6 +60,7 @@ builder.Services.AddHttpClient("PaymobiFin", client =>
     client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 });
 builder.Services.AddSingleton<IAssistenciaConfigRepository, AssistenciaConfigRepository>();
+builder.Services.AddSingleton<IPrecificacaoRepository, PrecificacaoRepository>();
 builder.Services.AddSingleton<IAssistenciaConfigService, AssistenciaConfigService>();
 builder.Services.AddSingleton<IBlingConfigRepository, BlingConfigRepository>();
 builder.Services.AddSingleton<IBlingEffectiveSettings, BlingEffectiveSettings>();

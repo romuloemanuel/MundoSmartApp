@@ -180,6 +180,19 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'vendas-celulares/precificar',
+        loadComponent: () =>
+          import('./pages/vendas-celulares/precificar/precificar').then(m => m.PrecificarAparelhoPage),
+        title: 'Precificar aparelho',
+      },
+      {
+        path: 'vendas-celulares/precos',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./pages/vendas-celulares/precos/precos').then(m => m.PrecosAparelhoPage),
+        title: 'Cadastro de preço',
+      },
+      {
         path: 'vendas-celulares/compra',
         loadComponent: () =>
           import('./pages/vendas-celulares/loja/loja').then(m => m.AparelhosLojaPage),

@@ -1,0 +1,118 @@
+<div class="precificar">
+  <header>
+    <p class="eyebrow">Vendas de celulares</p>
+    <h1>Precificar aparelho</h1>
+    <p class="sub">
+      Escolha o modelo e informe a bateria e os defeitos.
+      O preço de um aparelho bom já está cadastrado. Aqui você só analisa a venda e o máximo para pagar.
+    </p>
+  </header>
+
+  <p class="hint" *ngIf="carregando">Carregando preços…</p>
+
+  <div class="layout">
+    <section class="painel">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Marca</label>
+          <select [ngModel]="marcaId" (ngModelChange)="onMarca($event)" name="marcaPrecificar">
+            <option value="">Selecione…</option>
+            <option *ngFor="let marca of marcas" [value]="marca.id">{{ marca.nome }}</option>
+          </select>
+        </div>
+        <div class="form-group grow">
+          <label>Modelo</label>
+          <ng-container *ngIf="marcaId as id">
+            <app-autocomplete-criavel
+              *ngFor="let chave of [id + '-' + modeloKey]"
+              placeholder="Digite o modelo"
+              [buscarFn]="buscarModeloFn"
+              [permitirCriar]="false"
+              [limiteConsulta]="500"
+              [valorInicial]="modelo?.nome"
+              [valorInicialId]="modelo?.id"
+              [valorInicialMarcaId]="modelo?.marcaId"
+              [valorInicialMarcaNome]="modelo?.marcaNome"
+              (itemSelecionadoChange)="onModelo($event)"
+            />
+          </ng-container>
+          <p class="hint" *ngIf="!marcaId">Escolha a marca para buscar o modelo.</p>
+        </div>
+        <div class="form-group">
+          <label>Configuração</label>
+          <select [ngModel]="configuracao" (ngModelChange)="onConfiguracao($event)" name="configPrecificar">
+            <option *ngFor="let item of configuracoes" [value]="item">{{ item }}</option>
+          </select>
+        </div>
+      </div>
+
+      <p class="preco-cadastrado" *ngIf="precoAtual as preco">
+        Valor de um aparelho bom: <strong>{{ dinheiro(preco.valorBom) }}</strong>
+      </p>
+      <p class="hint aviso" *ngIf="modelo && !precoAtual">
+        Este modelo, nesta capacidade, ainda não tem preço cadastrado.
+      </p>
+
+      <fieldset>
+        <legend>Bateria</legend>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Saúde da bateria (%)</label>
+            <input
+              [(ngModel)]="saudeTexto"
+              name="saudeBateria"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="Ex.: 89"
+            />
+          </div>
+          <div class="form-group">
+            <label>Bateria original</label>
+            <select [(ngModel)]="bateriaOriginal" name="bateriaOriginal">
+              <option value="sim">Sim</option>
+              <option value="nao">Não</option>
+            </select>
+          </div>
+        </div>
+        <p class="hint">{{ textoRegraBateria }}</p>
+        <p class="hint" *ngIf="modelo">{{ origemDepreciacao }}</p>
+      </fieldset>
+
+      <fieldset *ngFor="let faixa of faixasVisiveis">
+        <legend>{{ faixa.titulo }}</legend>
+        <label class="defeito" *ngFor="let item of itensDaFaixa(faixa.id)" [class.marcado]="marcada(item.id)">
+          <input type="checkbox" [checked]="marcada(item.id)" (change)="alternar(item.id)" />
+          <span>
+            <strong>{{ item.nome }}</strong>
+            <small>{{ item.detalhe }} · {{ percentual(item.percentual) }}</small>
+          </span>
+          <em *ngIf="marcada(item.id) && precoAtual">− {{ dinheiro(descontoDe(item)) }}</em>
+        </label>
+      </fieldset>
+    </section>
+
+    <aside class="resultado" *ngIf="resultado as conta; else vazio">
+      <p class="rotulo" *ngIf="aparelhoRotulo">{{ aparelhoRotulo }}</p>
+      <p class="kicker">Venda deste aparelho</p>
+      <strong class="preco">{{ dinheiro(conta.venda) }}</strong>
+      <p class="pagar">Máximo para pagar <strong>{{ dinheiro(conta.pagar) }}</strong></p>
+      <p class="hint">Pagando até esse valor, a venda ainda fica {{ margemPct }}% acima da compra.</p>
+      <p class="hint aviso" *ngIf="saudeInformada == null">Informe a saúde da bateria para descontar o percentual.</p>
+      <ul>
+        <li><span>Aparelho bom</span><span>{{ dinheiro(conta.base) }}</span></li>
+        <li *ngFor="let linha of conta.linhas">
+          <span>{{ linha.nome }}</span>
+          <span>− {{ dinheiro(linha.valor) }}</span>
+        </li>
+        <li class="total"><span>Desconto</span><span>− {{ dinheiro(conta.desconto) }}</span></li>
+      </ul>
+      <button type="button" class="secundario" (click)="copiar()">Copiar resumo</button>
+    </aside>
+    <ng-template #vazio>
+      <aside class="resultado vazio">
+        <p *ngIf="!modelo">Escolha o modelo para analisar o valor.</p>
+        <p *ngIf="modelo && !precoAtual">Este modelo ainda não tem preço cadastrado.</p>
+      </aside>
+    </ng-template>
+  </div>
+</div>

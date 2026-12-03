@@ -180,11 +180,17 @@ export class TarefasPage implements OnInit {
   }
 
   get meuTecnico(): Tecnico | undefined {
+    const ativos = this.tecnicos.filter(t => t.ativo);
     const id = this.appAuth.usuario()?.tecnicoId?.trim();
-    if (id) return this.tecnicos.find(t => t.id === id);
+    const porId = id ? ativos.find(t => t.id === id) : undefined;
+    if (porId) return porId;
     const nome = this.semAcento(this.appAuth.usuario()?.nome);
     if (!nome) return undefined;
-    return this.tecnicos.find(t => this.semAcento(t.nome) === nome);
+    const exato = ativos.find(t => this.semAcento(t.nome) === nome);
+    if (exato) return exato;
+    const primeiro = nome.split(/\s+/)[0];
+    const porPrimeiro = ativos.filter(t => this.semAcento(t.nome) === primeiro);
+    return porPrimeiro.length === 1 ? porPrimeiro[0] : undefined;
   }
 
   get podeCriarTarefa(): boolean {
