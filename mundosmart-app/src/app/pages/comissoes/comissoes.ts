@@ -327,7 +327,7 @@ export class ComissoesPage implements OnInit {
 
     this.tecnicosService.listar(true).subscribe({
       next: (lista) => {
-        this.tecnicos = lista;
+        this.tecnicos = lista.filter(t => !t.apenasTarefas);
         this.gerar();
       },
       error: () => {

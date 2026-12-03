@@ -33,6 +33,19 @@ public class PontoController : ControllerBase
     public async Task<IActionResult> Batidas(CancellationToken cancellationToken) =>
         Ok(await _ponto.ListarBatidasHojeAsync(cancellationToken));
 
+    [HttpGet("espelho")]
+    public async Task<IActionResult> Espelho([FromQuery] int ano, [FromQuery] int mes, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _ponto.ObterEspelhoAsync(ano, mes, cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { erro = ex.Message });
+        }
+    }
+
     public record LiberarRequest(
         string? Apelido,
         string? LojaOrigem,

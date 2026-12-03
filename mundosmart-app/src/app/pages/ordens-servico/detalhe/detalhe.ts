@@ -75,7 +75,7 @@ export class OrdensServicoDetalhe implements OnInit {
 
   ngOnInit(): void {
     this.tecnicosService.listar(true).subscribe({
-      next: (lista) => (this.tecnicosAtivos = lista),
+      next: (lista) => (this.tecnicosAtivos = lista.filter(t => !t.apenasTarefas)),
       error: () => (this.tecnicosAtivos = []),
     });
     const id = this.route.snapshot.paramMap.get('id');

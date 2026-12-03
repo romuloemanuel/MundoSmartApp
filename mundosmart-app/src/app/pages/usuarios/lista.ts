@@ -148,7 +148,7 @@ export class UsuariosLista implements OnInit {
   ngOnInit(): void {
     this.carregar();
     this.tecnicosService.listar().subscribe({
-      next: t => (this.tecnicos = t),
+      next: t => (this.tecnicos = t.filter(item => !item.apenasTarefas)),
       error: () => (this.tecnicos = []),
     });
   }

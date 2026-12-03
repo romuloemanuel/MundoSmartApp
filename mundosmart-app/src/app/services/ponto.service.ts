@@ -53,6 +53,57 @@ export interface PontoLiberarResultado {
   aparelho: PontoAparelho;
 }
 
+export interface PontoEspelhoBatida {
+  tipo: string;
+  horario: string;
+  semGps: boolean;
+  foraDaLoja: boolean;
+  fotoUrl?: string | null;
+}
+
+export interface PontoEspelhoDia {
+  dia: string;
+  semana: string;
+  tipoDia: 'util' | 'feriado' | 'fimDeSemana' | string;
+  feriadoNome?: string | null;
+  feriadoEsfera?: string | null;
+  minutosTrabalhados: number;
+  minutosPrevistos: number;
+  minutosSaldo?: number | null;
+  incompleto: boolean;
+  emAberto: boolean;
+  conta: string;
+  observacao?: string | null;
+  batidas: PontoEspelhoBatida[];
+}
+
+export interface PontoEspelhoColaborador {
+  usuarioId: string;
+  nome: string;
+  minutosTrabalhados: number;
+  minutosDiaUtil: number;
+  minutosPrevistos: number;
+  minutosSaldo: number;
+  minutosFeriado: number;
+  minutosFimDeSemana: number;
+  dias: PontoEspelhoDia[];
+}
+
+export interface PontoEspelhoFeriado {
+  dia: string;
+  nome: string;
+  esfera: string;
+}
+
+export interface PontoEspelho {
+  ano: number;
+  mes: number;
+  jornadaDiaUtilMinutos: number;
+  regra: string;
+  feriados: PontoEspelhoFeriado[];
+  colaboradores: PontoEspelhoColaborador[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class PontoService {
   private readonly api = `${environment.apiUrl}/ponto`;
@@ -107,6 +158,12 @@ export class PontoService {
 
   bater(form: FormData): Observable<PontoBatida> {
     return this.http.post<PontoBatida>(`${this.api}/bater`, form);
+  }
+
+  espelho(ano: number, mes: number): Observable<PontoEspelho> {
+    return this.http.get<PontoEspelho>(`${this.api}/espelho`, {
+      params: { ano: String(ano), mes: String(mes) },
+    });
   }
 
   urlFoto(path?: string | null): string {

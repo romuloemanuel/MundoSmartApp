@@ -7,6 +7,8 @@ export interface Tecnico {
   id?: string;
   nome: string;
   ativo: boolean;
+  /** Entra nas tarefas e não na escolha de técnico da OS. */
+  apenasTarefas?: boolean;
   criadoEm?: string;
   atualizadoEm?: string;
 }

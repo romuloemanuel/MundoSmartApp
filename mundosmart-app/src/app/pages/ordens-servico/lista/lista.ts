@@ -652,7 +652,7 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
     this.tecnicosService.listar().subscribe({
       next: (lista) => {
         this.tecnicosFiltro = lista;
-        this.tecnicosAtivos = lista.filter(t => t.ativo);
+        this.tecnicosAtivos = lista.filter(t => t.ativo && !t.apenasTarefas);
       },
       error: () => {
         this.tecnicosFiltro = [];

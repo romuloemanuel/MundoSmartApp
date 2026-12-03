@@ -7,7 +7,7 @@ namespace MundoSmart.BlingAssistencia.API.Repositories;
 public interface ITecnicoRepository
 {
     Task EnsureIndexesAsync(CancellationToken cancellationToken = default);
-    Task GarantirSeedAsync(IEnumerable<string> nomes, CancellationToken cancellationToken = default);
+    Task GarantirSeedAsync(IEnumerable<string> nomes, bool apenasTarefas = false, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TecnicoData>> ListarAsync(bool? apenasAtivos = null, CancellationToken cancellationToken = default);
     Task<TecnicoData?> ObterAsync(string id, CancellationToken cancellationToken = default);
     Task<TecnicoData?> ObterPorNomeAtivoAsync(string nome, CancellationToken cancellationToken = default);
@@ -32,7 +32,7 @@ public class TecnicoRepository : ITecnicoRepository
         await _collection.Indexes.CreateOneAsync(nomeIdx, cancellationToken: cancellationToken);
     }
 
-    public async Task GarantirSeedAsync(IEnumerable<string> nomes, CancellationToken cancellationToken = default)
+    public async Task GarantirSeedAsync(IEnumerable<string> nomes, bool apenasTarefas = false, CancellationToken cancellationToken = default)
     {
         var existentes = await ListarAsync(cancellationToken: cancellationToken);
         foreach (var nome in nomes)
@@ -45,9 +45,19 @@ public class TecnicoRepository : ITecnicoRepository
 
             if (existente is not null)
             {
+                var mudou = false;
                 if (!existente.Ativo)
                 {
                     existente.Ativo = true;
+                    mudou = true;
+                }
+                if (existente.ApenasTarefas != apenasTarefas)
+                {
+                    existente.ApenasTarefas = apenasTarefas;
+                    mudou = true;
+                }
+                if (mudou)
+                {
                     existente.AtualizadoEm = DateTime.UtcNow;
                     await _collection.ReplaceOneAsync(
                         x => x.Id == existente.Id, existente, cancellationToken: cancellationToken);
@@ -59,6 +69,7 @@ public class TecnicoRepository : ITecnicoRepository
             {
                 Nome = n,
                 Ativo = true,
+                ApenasTarefas = apenasTarefas,
                 CriadoEm = DateTime.UtcNow,
             };
             await _collection.InsertOneAsync(doc, cancellationToken: cancellationToken);

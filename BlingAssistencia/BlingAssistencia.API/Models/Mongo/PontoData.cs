@@ -22,6 +22,33 @@ public static class PontoTipos
     }
 }
 
+public static class PontoColaboradoresPadrao
+{
+    public static readonly (string Nome, int Ordem)[] Todos =
+    [
+        ("Yago", 1),
+        ("Wesley", 2),
+        ("Liniker", 3),
+    ];
+}
+
+[BsonIgnoreExtraElements]
+public class PontoColaboradorData
+{
+    [BsonId]
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string? Id { get; set; }
+
+    [BsonElement("nome")]
+    public string Nome { get; set; } = string.Empty;
+
+    [BsonElement("ordem")]
+    public int Ordem { get; set; }
+
+    [BsonElement("ativo")]
+    public bool Ativo { get; set; } = true;
+}
+
 [BsonIgnoreExtraElements]
 public class PontoAparelhoData
 {

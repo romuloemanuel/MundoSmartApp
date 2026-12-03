@@ -118,7 +118,11 @@ export class TarefasPage implements OnInit {
   }
 
   get podeVerQuadroOs(): boolean {
-    return this.appAuth.isAdmin() || !!this.meuTecnico;
+    return this.appAuth.isAdmin() || (!!this.meuTecnico && !this.meuTecnico.apenasTarefas);
+  }
+
+  get pessoasDoQuadro(): Tecnico[] {
+    return this.quadro === 'os' ? this.tecnicosDaOs : this.tecnicosAtivos;
   }
 
   readonly osConcluida = osSituacaoConcluida;
@@ -152,6 +156,29 @@ export class TarefasPage implements OnInit {
     return this.tecnicos.filter(t => t.ativo);
   }
 
+  get tecnicosDaOs(): Tecnico[] {
+    return this.tecnicosAtivos.filter(t => !t.apenasTarefas);
+  }
+
+  donosPara(sobreOs: boolean): Tecnico[] {
+    return sobreOs ? this.tecnicosDaOs : this.tecnicosAtivos;
+  }
+
+  aoTrocarDono(id: string): void {
+    this.rascunho.donoId = id;
+    if (this.tecnicos.find(t => t.id === id)?.apenasTarefas) this.rascunho.sobreOs = false;
+  }
+
+  estadoDono(tecnico: Tecnico): string {
+    if (!tecnico.ativo) return 'Inativo';
+    return tecnico.apenasTarefas ? 'Só tarefa comum' : 'Técnico';
+  }
+
+  donoSoDeTarefaComum(): boolean {
+    const id = this.appAuth.isAdmin() ? this.rascunho.donoId : this.meuTecnico?.id;
+    return !!this.tecnicos.find(t => t.id === id)?.apenasTarefas;
+  }
+
   get meuTecnico(): Tecnico | undefined {
     const id = this.appAuth.usuario()?.tecnicoId?.trim();
     if (id) return this.tecnicos.find(t => t.id === id);
@@ -177,6 +204,9 @@ export class TarefasPage implements OnInit {
 
   verQuadro(quadro: QuadroTipo): void {
     if (quadro === 'os' && !this.podeVerQuadroOs) return;
+    if (quadro === 'os' && this.tecnicos.find(t => t.id === this.pessoaId)?.apenasTarefas) {
+      this.pessoaId = '';
+    }
     this.quadro = quadro;
     this.colunaSobre = '';
     if (quadro === 'os' && !this.osPedido) this.carregarQuadroOs();
@@ -269,6 +299,10 @@ export class TarefasPage implements OnInit {
       return;
     }
     const dono = this.tecnicos.find(t => t.id === (this.appAuth.isAdmin() ? this.rascunho.donoId : this.donoPadrao()));
+    if (this.rascunho.sobreOs && dono?.apenasTarefas) {
+      this.erroForm = 'Essa pessoa só executa tarefa comum, no quadro de tarefas.';
+      return;
+    }
     const atual = this.rascunho.id ? this.tarefas.find(t => t.id === this.rascunho.id) : undefined;
     const coluna = this.rascunho.coluna || this.colunas[0]?.id || '';
     const body: TarefaSalvar = {

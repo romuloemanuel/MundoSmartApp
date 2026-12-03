@@ -18,6 +18,10 @@ public interface IPontoRepository
     Task InserirBatidaAsync(PontoBatidaData batida, CancellationToken cancellationToken = default);
     Task AtualizarBatidaAsync(PontoBatidaData batida, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PontoBatidaData>> ListarBatidasDoDiaAsync(DateTime dia, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PontoBatidaData>> ListarBatidasNoPeriodoAsync(DateTime inicio, DateTime fimExclusivo, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PontoColaboradorData>> ListarColaboradoresAtivosAsync(CancellationToken cancellationToken = default);
+    Task<PontoColaboradorData?> ObterColaboradorAsync(string id, CancellationToken cancellationToken = default);
+    Task GarantirColaboradoresAsync(IEnumerable<(string Nome, int Ordem)> pessoas, CancellationToken cancellationToken = default);
 }
 
 public class PontoRepository : IPontoRepository
@@ -25,12 +29,14 @@ public class PontoRepository : IPontoRepository
     private readonly IMongoCollection<PontoAparelhoData> _aparelhos;
     private readonly IMongoCollection<PontoSenhaDiaData> _senhas;
     private readonly IMongoCollection<PontoBatidaData> _batidas;
+    private readonly IMongoCollection<PontoColaboradorData> _colaboradores;
 
     public PontoRepository(MongoDbService mongo)
     {
         _aparelhos = mongo.GetCollection<PontoAparelhoData>("ponto_aparelhos");
         _senhas = mongo.GetCollection<PontoSenhaDiaData>("ponto_senhas_dia");
         _batidas = mongo.GetCollection<PontoBatidaData>("ponto_batidas");
+        _colaboradores = mongo.GetCollection<PontoColaboradorData>("ponto_colaboradores");
     }
 
     public async Task EnsureIndexesAsync(CancellationToken cancellationToken = default)
@@ -99,4 +105,48 @@ public class PontoRepository : IPontoRepository
 
     public async Task<IReadOnlyList<PontoBatidaData>> ListarBatidasDoDiaAsync(DateTime dia, CancellationToken cancellationToken = default) =>
         await _batidas.Find(x => x.Dia == dia).SortByDescending(x => x.Horario).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PontoBatidaData>> ListarBatidasNoPeriodoAsync(
+        DateTime inicio,
+        DateTime fimExclusivo,
+        CancellationToken cancellationToken = default) =>
+        await _batidas.Find(x => x.Dia >= inicio && x.Dia < fimExclusivo)
+            .SortBy(x => x.Horario)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PontoColaboradorData>> ListarColaboradoresAtivosAsync(CancellationToken cancellationToken = default) =>
+        await _colaboradores.Find(x => x.Ativo)
+            .SortBy(x => x.Ordem)
+            .ThenBy(x => x.Nome)
+            .ToListAsync(cancellationToken);
+
+    public async Task<PontoColaboradorData?> ObterColaboradorAsync(string id, CancellationToken cancellationToken = default) =>
+        await _colaboradores.Find(x => x.Id == id).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task GarantirColaboradoresAsync(
+        IEnumerable<(string Nome, int Ordem)> pessoas,
+        CancellationToken cancellationToken = default)
+    {
+        var existentes = await _colaboradores.Find(_ => true).ToListAsync(cancellationToken);
+        foreach (var (nome, ordem) in pessoas)
+        {
+            var n = nome.Trim();
+            if (n.Length == 0) continue;
+            var existente = existentes.FirstOrDefault(x =>
+                string.Equals(x.Nome, n, StringComparison.OrdinalIgnoreCase));
+            if (existente != null)
+            {
+                if (existente.Ativo && existente.Ordem == ordem) continue;
+                existente.Ativo = true;
+                existente.Ordem = ordem;
+                existente.Nome = n;
+                await _colaboradores.ReplaceOneAsync(x => x.Id == existente.Id, existente, cancellationToken: cancellationToken);
+                continue;
+            }
+
+            var doc = new PontoColaboradorData { Nome = n, Ordem = ordem, Ativo = true };
+            await _colaboradores.InsertOneAsync(doc, cancellationToken: cancellationToken);
+            existentes.Add(doc);
+        }
+    }
 }

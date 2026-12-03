@@ -44,7 +44,7 @@ export class TecnicosLista implements OnInit {
       usuarios: this.usuariosService.listar(),
     }).subscribe({
       next: ({ tecnicos, usuarios }) => {
-        this.tecnicos = tecnicos;
+        this.tecnicos = tecnicos.filter(t => !t.apenasTarefas);
         this.usuarios = usuarios ?? [];
         this.carregando = false;
       },

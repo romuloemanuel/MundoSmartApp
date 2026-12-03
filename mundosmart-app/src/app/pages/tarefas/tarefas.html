@@ -35,7 +35,7 @@
     <button type="button" [class.ativo]="!pessoaId" (click)="verPessoa('')">Todos</button>
     <button
       type="button"
-      *ngFor="let tecnico of tecnicosAtivos"
+      *ngFor="let tecnico of pessoasDoQuadro"
       [class.ativo]="pessoaId === tecnico.id"
       (click)="verPessoa(tecnico.id || '')"
     >{{ tecnico.nome }}</button>
@@ -147,15 +147,15 @@
               <span class="prazo" *ngIf="tarefa.sobreOs && nomeDono(tarefa)">{{ nomeDono(tarefa) }}</span>
             </div>
             <label class="dono" *ngIf="appAuth.isAdmin()" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation()">
-              <span>Técnico</span>
+              <span>Responsável</span>
               <select
                 draggable="false"
                 [ngModel]="tarefa.donoId || ''"
                 (ngModelChange)="trocarDonoTarefa(tarefa, $event)"
                 [name]="'dono-' + tarefa.id"
               >
-                <option value="">Sem dono</option>
-                <option *ngFor="let tecnico of tecnicosAtivos" [value]="tecnico.id">{{ tecnico.nome }}</option>
+                <option value="">Sem responsável</option>
+                <option *ngFor="let tecnico of donosPara(!!tarefa.sobreOs)" [value]="tecnico.id">{{ tecnico.nome }}</option>
               </select>
             </label>
           </ng-container>
@@ -177,7 +177,7 @@
                 [name]="'tecnico-' + os.id"
               >
                 <option value="">Sem dono</option>
-                <option *ngFor="let tecnico of tecnicosAtivos" [value]="tecnico.nome">{{ tecnico.nome }}</option>
+                <option *ngFor="let tecnico of tecnicosDaOs" [value]="tecnico.nome">{{ tecnico.nome }}</option>
               </select>
             </label>
             <a class="abrir-os" draggable="false" [routerLink]="['/ordens-servico', os.id]" (click)="$event.stopPropagation()">Abrir OS</a>
@@ -204,16 +204,17 @@
         Descrição
         <textarea [(ngModel)]="rascunho.descricao" name="descricao" rows="4" maxlength="4000"></textarea>
       </label>
-      <label class="check-os" *ngIf="appAuth.isAdmin() || meuTecnico">
+      <label class="check-os" *ngIf="(appAuth.isAdmin() || meuTecnico) && !donoSoDeTarefaComum()">
         <input type="checkbox" [(ngModel)]="rascunho.sobreOs" name="sobreOs" [disabled]="tarefaAlheia(rascunho)" />
         Tarefa de ordem de serviço, visível para todos os técnicos
       </label>
+      <p class="kanban-ajuda" *ngIf="donoSoDeTarefaComum()">Essa pessoa só executa tarefa comum, neste quadro.</p>
       <div class="modal-grade">
         <label *ngIf="appAuth.isAdmin()">
-          Técnico
-          <select [(ngModel)]="rascunho.donoId" name="donoId">
-            <option value="">Sem dono</option>
-            <option *ngFor="let tecnico of tecnicosAtivos" [value]="tecnico.id">{{ tecnico.nome }}</option>
+          Responsável
+          <select [ngModel]="rascunho.donoId" (ngModelChange)="aoTrocarDono($event)" name="donoId">
+            <option value="">Sem responsável</option>
+            <option *ngFor="let tecnico of donosPara(rascunho.sobreOs)" [value]="tecnico.id">{{ tecnico.nome }}</option>
           </select>
         </label>
         <label>
@@ -306,7 +307,7 @@
       <button type="button" class="btn-fechar" (click)="donosAberto = false" aria-label="Fechar">✕</button>
     </header>
     <div class="modal-corpo">
-      <p class="kanban-ajuda">A visão por pessoa usa esta lista. O dono da tarefa e o técnico da OS são a mesma pessoa.</p>
+      <p class="kanban-ajuda">Quem recebe tarefa neste quadro. Quem está marcado como só tarefa comum não entra na ordem de serviço.</p>
       <form class="criar-rapido" (ngSubmit)="cadastrarDono()">
         <input [(ngModel)]="novoDono" name="novoDono" placeholder="Nome do novo dono" maxlength="80" />
         <button type="submit" [disabled]="salvandoDono || novoDono.trim().length < 2">Cadastrar</button>
@@ -315,7 +316,7 @@
         <li *ngFor="let tecnico of tecnicos">
           <ng-container *ngIf="editDonoId !== tecnico.id">
             <strong [class.inativo]="!tecnico.ativo">{{ tecnico.nome }}</strong>
-            <span class="dono-estado">{{ tecnico.ativo ? 'Ativo' : 'Inativo' }}</span>
+            <span class="dono-estado">{{ estadoDono(tecnico) }}</span>
             <button type="button" class="btn-secundario" (click)="iniciarEdicaoDono(tecnico)">Editar</button>
             <button type="button" class="btn-secundario" (click)="alternarDono(tecnico)" [disabled]="salvandoDono">
               {{ tecnico.ativo ? 'Inativar' : 'Reativar' }}

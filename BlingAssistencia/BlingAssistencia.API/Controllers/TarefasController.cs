@@ -169,7 +169,7 @@ public class TarefasController : ControllerBase
 
         return tecnico is null
             ? new EscopoDono(true, false, null, null)
-            : new EscopoDono(true, true, tecnico.Id, tecnico.Nome);
+            : new EscopoDono(true, !tecnico.ApenasTarefas, tecnico.Id, tecnico.Nome);
     }
 
     private async Task<bool> PodeVerAsync(TarefaData tarefa) =>
@@ -242,6 +242,8 @@ public class TarefasController : ControllerBase
         var (donoId, donoNome) = await ResolverDonoAsync(req.DonoId, req.DonoNome);
         var escopo = await EscopoAtualAsync();
         var sobreOs = req.SobreOs == true && (!escopo.Restrito || escopo.EhTecnico);
+        if (sobreOs && await DonoSoDeTarefaComumAsync(donoId))
+            throw new ArgumentException("Essa pessoa só executa tarefa comum, no quadro de tarefas.");
 
         return new TarefaData
         {
@@ -292,8 +294,15 @@ public class TarefasController : ControllerBase
 
         var porNome = await _tecnicos.ObterPorNomeAtivoAsync(nome!);
         if (porNome is null)
-            throw new ArgumentException("Escolha um dono cadastrado em Técnicos.");
+            throw new ArgumentException("Escolha um responsável cadastrado.");
         return (porNome.Id, porNome.Nome);
+    }
+
+    private async Task<bool> DonoSoDeTarefaComumAsync(string? donoId)
+    {
+        if (string.IsNullOrWhiteSpace(donoId)) return false;
+        var dono = await _tecnicos.ObterAsync(donoId);
+        return dono?.ApenasTarefas == true;
     }
 }
 

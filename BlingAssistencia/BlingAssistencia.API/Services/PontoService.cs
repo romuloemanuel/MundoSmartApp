@@ -48,6 +48,7 @@ public record PontoBatidaDto(
 public interface IPontoService
 {
     Task EnsureIndexesAsync(CancellationToken cancellationToken = default);
+    Task GarantirColaboradoresAsync(CancellationToken cancellationToken = default);
     Task<PontoStatusDto> ObterStatusAsync(string? token, CancellationToken cancellationToken = default);
     Task<PontoLiberarResultado> LiberarAparelhoAsync(
         PontoAtor ator,
@@ -72,6 +73,7 @@ public interface IPontoService
         string uploadsRoot,
         CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PontoBatidaDto>> ListarBatidasHojeAsync(CancellationToken cancellationToken = default);
+    Task<PontoEspelhoDto> ObterEspelhoAsync(int ano, int mes, CancellationToken cancellationToken = default);
 }
 
 public class PontoService : IPontoService
@@ -79,16 +81,17 @@ public class PontoService : IPontoService
     public const double RaioLojaMetros = 150;
 
     private readonly IPontoRepository _repo;
-    private readonly IUsuarioRepository _usuarios;
 
-    public PontoService(IPontoRepository repo, IUsuarioRepository usuarios)
+    public PontoService(IPontoRepository repo)
     {
         _repo = repo;
-        _usuarios = usuarios;
     }
 
     public Task EnsureIndexesAsync(CancellationToken cancellationToken = default) =>
         _repo.EnsureIndexesAsync(cancellationToken);
+
+    public Task GarantirColaboradoresAsync(CancellationToken cancellationToken = default) =>
+        _repo.GarantirColaboradoresAsync(PontoColaboradoresPadrao.Todos, cancellationToken);
 
     public async Task<PontoStatusDto> ObterStatusAsync(string? token, CancellationToken cancellationToken = default)
     {
@@ -102,10 +105,8 @@ public class PontoService : IPontoService
         var este = string.IsNullOrWhiteSpace(token)
             ? null
             : await _repo.ObterAtivoPorTokenHashAsync(HashToken(token), cancellationToken);
-        var colaboradores = (await _usuarios.ListarAsync(cancellationToken))
-            .Where(u => u.Ativo)
-            .OrderBy(u => u.Nome)
-            .Select(u => new PontoColaboradorDto(u.Id!, u.Nome, u.Usuario, u.Role))
+        var colaboradores = (await _repo.ListarColaboradoresAtivosAsync(cancellationToken))
+            .Select(c => new PontoColaboradorDto(c.Id!, c.Nome, "", ""))
             .ToList();
 
         return new PontoStatusDto(
@@ -210,7 +211,7 @@ public class PontoService : IPontoService
         if (!string.Equals(senhaDia.Senha.Trim(), (senha ?? "").Trim(), StringComparison.Ordinal))
             throw new InvalidOperationException("Senha do dia inválida.");
 
-        var colaborador = await _usuarios.ObterPorIdAsync(usuarioId, cancellationToken)
+        var colaborador = await _repo.ObterColaboradorAsync(usuarioId, cancellationToken)
             ?? throw new InvalidOperationException("Colaborador não encontrado.");
         if (!colaborador.Ativo)
             throw new InvalidOperationException("Colaborador inativo.");
@@ -264,6 +265,24 @@ public class PontoService : IPontoService
         var dia = InicioDoDia(HorarioBrasil.Agora);
         var lista = await _repo.ListarBatidasDoDiaAsync(dia, cancellationToken);
         return lista.Select(MapearBatida).ToList();
+    }
+
+    public async Task<PontoEspelhoDto> ObterEspelhoAsync(int ano, int mes, CancellationToken cancellationToken = default)
+    {
+        if (mes is < 1 or > 12)
+            throw new InvalidOperationException("Mês inválido.");
+        if (ano is < 2000 or > 2100)
+            throw new InvalidOperationException("Ano inválido.");
+
+        var inicio = DateTime.SpecifyKind(new DateTime(ano, mes, 1), DateTimeKind.Utc);
+        var fim = inicio.AddMonths(1);
+        var hoje = DateOnly.FromDateTime(HorarioBrasil.Agora);
+        var pessoas = (await _repo.ListarColaboradoresAtivosAsync(cancellationToken))
+            .Where(c => !string.IsNullOrWhiteSpace(c.Id))
+            .Select(c => new PontoColaboradorRef(c.Id!, c.Nome))
+            .ToList();
+        var batidas = await _repo.ListarBatidasNoPeriodoAsync(inicio, fim, cancellationToken);
+        return PontoEspelhoCalculo.Montar(ano, mes, hoje, pessoas, batidas);
     }
 
     private static PontoAparelhoDto MapearAparelho(PontoAparelhoData a) => new(

@@ -15,6 +15,10 @@ public class TecnicoData
     [BsonElement("ativo")]
     public bool Ativo { get; set; } = true;
 
+    /// <summary>Entra nas tarefas e não na escolha de técnico da OS.</summary>
+    [BsonElement("apenasTarefas")]
+    public bool ApenasTarefas { get; set; }
+
     [BsonElement("criadoEm")]
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 

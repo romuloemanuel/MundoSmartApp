@@ -9,11 +9,12 @@ import {
   PontoService,
   PontoStatus,
 } from '../../services/ponto.service';
+import { PontoEspelhoPainel } from './ponto-espelho';
 
 @Component({
   selector: 'app-ponto',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PontoEspelhoPainel],
   template: `
     <div class="page">
       <div class="page-header">
@@ -21,7 +22,8 @@ import {
           <h1>Ponto eletrônico</h1>
           <p class="hint">
             Só Admin/Root. Até 3 aparelhos liberados. A senha vale até meia-noite (Brasília).
-            Bater ponto: colaborador + senha do dia + selfie + GPS.
+            Bater ponto: Yago, Wesley ou Liniker + senha do dia + selfie + GPS.
+            As horas do mês ficam no espelho, por colaborador.
           </p>
         </div>
       </div>
@@ -145,10 +147,12 @@ import {
         </table>
         <p class="hint" *ngIf="!batidas.length">Nenhuma batida hoje.</p>
       </section>
+
+      <app-ponto-espelho />
     </div>
   `,
   styles: [`
-    .page { padding: 16px 20px; max-width: 920px; }
+    .page { padding: 16px 20px; max-width: 1100px; }
     .page-header h1 { margin: 0; font-size: 20px; }
     .hint { font-size: 13px; color: #64748b; margin: 8px 0 0; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-top: 16px; }

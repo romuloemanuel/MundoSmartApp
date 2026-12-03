@@ -2526,7 +2526,7 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
   private carregarTecnicos(): void {
     this.tecnicosService.listar(true).subscribe({
       next: (lista) => {
-        this.tecnicosAtivos = lista;
+        this.tecnicosAtivos = lista.filter(t => !t.apenasTarefas);
         this.cdr.markForCheck();
       },
       error: () => {

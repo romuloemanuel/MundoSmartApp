@@ -352,8 +352,9 @@ try
     await osHistoricoRepo.EnsureIndexesAsync();
     var tecnicosRepo = app.Services.GetRequiredService<ITecnicoRepository>();
     await tecnicosRepo.EnsureIndexesAsync();
-    await tecnicosRepo.GarantirSeedAsync(["Rômulo", "Liniker"]);
-    Console.WriteLine("[MundoSmart API] Técnicos seed: Rômulo, Liniker.");
+    await tecnicosRepo.GarantirSeedAsync(["Rômulo", "Liniker", "Wesley"]);
+    await tecnicosRepo.GarantirSeedAsync(["Gabriela", "Pedrinho", "Yago"], apenasTarefas: true);
+    Console.WriteLine("[MundoSmart API] OS e tarefas: Rômulo, Liniker, Wesley. Só tarefa comum: Gabriela, Pedrinho, Yago.");
     var tarefasRepo = app.Services.GetRequiredService<ITarefaRepository>();
     await tarefasRepo.EnsureIndexesAsync();
     var quadroColunas = app.Services.GetRequiredService<IQuadroColunaRepository>();
@@ -380,8 +381,10 @@ try
         Console.WriteLine($"[MundoSmart API] Custos: {trafego} lançamento(s) marcados como tráfego pago.");
     var appAuth = app.Services.GetRequiredService<IAppAuthService>();
     await appAuth.GarantirSeedAsync();
-    await app.Services.GetRequiredService<IPontoService>().EnsureIndexesAsync();
-    Console.WriteLine("[MundoSmart API] Ponto eletrônico: até 3 aparelhos, só Admin/Root.");
+    var ponto = app.Services.GetRequiredService<IPontoService>();
+    await ponto.EnsureIndexesAsync();
+    await ponto.GarantirColaboradoresAsync();
+    Console.WriteLine("[MundoSmart API] Ponto eletrônico: até 3 aparelhos, só Admin/Root. Quem bate: Yago, Wesley e Liniker.");
     var sequences = app.Services.GetRequiredService<IDevSequenceRepository>();
     await osRepo.NormalizarNumeracaoSeNecessarioAsync(sequences, uploadsPath);
     _ = await osRepo.ListarParaListaAsync(null);
