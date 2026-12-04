@@ -1,8 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { Observable, of, Subscription } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { AparelhosService } from '../../../services/aparelhos';
 import { AppAuthService } from '../../../services/app-auth';
@@ -34,6 +34,7 @@ import {
   nomeDoMes,
   normalizarCadastro,
   regrasPadrao,
+  valorDeCompra,
 } from '../../../config/precificacao.config';
 
 @Component({
@@ -43,7 +44,9 @@ import {
   templateUrl: './precificar.html',
   styleUrl: './precificar.scss',
 })
-export class PrecificarAparelhoPage implements OnInit {
+export class PrecificarAparelhoPage implements OnInit, OnDestroy {
+  @Input() embutido = false;
+  private mudou?: Subscription;
   readonly margemPct = MARGEM_LIMITE_PERCENTUAL;
   readonly faixas = FAIXAS_PRECIFICACAO;
   readonly configuracoes = ['16 GB', '32 GB', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB', '2 TB'];
@@ -66,7 +69,7 @@ export class PrecificarAparelhoPage implements OnInit {
   iphones: VersaoCatalogo[] = [];
   linhaAtual = '';
   versaoId = '';
-  cotacao: CotacaoDolar = { valor: 0, competencia: '' };
+  cotacao: CotacaoDolar = { valor: 0, competencia: '', fonte: '', consultadoEm: '', dataReferencia: '' };
   avariasMarcadas = new Set<string>();
   estoque: AparelhoLojaItem[] = [];
   buscaDesejado = '';
@@ -96,6 +99,7 @@ export class PrecificarAparelhoPage implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.mudou = this.precificacao.mudou$.subscribe(doc => this.aplicar(doc));
     this.precificacao.obter().subscribe({
       next: doc => this.aplicar(doc),
       error: () => {
@@ -117,6 +121,10 @@ export class PrecificarAparelhoPage implements OnInit {
       },
       error: () => avisarErroUsuario('Não foi possível carregar os aparelhos à venda.'),
     });
+  }
+
+  ngOnDestroy(): void {
+    this.mudou?.unsubscribe();
   }
 
   get linhasIphone(): string[] {
@@ -152,10 +160,21 @@ export class PrecificarAparelhoPage implements OnInit {
 
   get baseReais(): number {
     const versao = this.versaoAtual;
-    if (!versao || !(this.cotacao.valor > 0)) return 0;
+    if (!versao) return 0;
+    return valorDeCompra(this.valorReais(versao.modeloId), this.valorDolar(versao.modeloId), this.cotacao.valor);
+  }
+
+  get explicacaoBase(): string {
+    const versao = this.versaoAtual;
+    if (!versao || !(this.baseReais > 0)) return '';
+    const reais = this.valorReais(versao.modeloId);
     const dolar = this.valorDolar(versao.modeloId);
-    if (!(dolar > 0)) return 0;
-    return this.arredondar(dolar * this.cotacao.valor);
+    const convertido = dolar > 0 && this.cotacao.valor > 0 ? this.arredondar(dolar * this.cotacao.valor) : 0;
+    if (reais > 0 && convertido > 0) {
+      return `Menor entre ${this.dinheiro(reais)} e US$ ${this.dolar(dolar)} × ${this.textoCotacao()} (${this.dinheiro(convertido)})`;
+    }
+    if (reais > 0) return this.dinheiro(reais);
+    return `US$ ${this.dolar(dolar)} × ${this.textoCotacao()}`;
   }
 
   get descontoAvarias(): number {
@@ -279,6 +298,10 @@ export class PrecificarAparelhoPage implements OnInit {
     return depreciacaoDoModelo(this.depreciacoes, modeloId)?.valorDolar ?? 0;
   }
 
+  valorReais(modeloId: string): number {
+    return depreciacaoDoModelo(this.depreciacoes, modeloId)?.valorReais ?? 0;
+  }
+
   paramsCompra(usarMargem: boolean): Record<string, string> {
     const pagar = usarMargem ? this.podePagarComMargem : this.podePagar;
     const params: Record<string, string> = {};
@@ -393,11 +416,15 @@ export class PrecificarAparelhoPage implements OnInit {
   }
 
   dolar(valor: number): string {
-    return valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   }
 
   dinheiro(valor: number): string {
     return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  textoCotacao(): string {
+    return this.cotacao.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 4, maximumFractionDigits: 4 });
   }
 
   async copiar(): Promise<void> {

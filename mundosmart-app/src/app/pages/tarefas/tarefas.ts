@@ -400,6 +400,7 @@ export class TarefasPage implements OnInit {
   permitirSoltar(event: DragEvent, colunaId: string): void {
     if (!this.arraste) return;
     if (this.arraste.os && (this.osConcluida(this.arraste.os.situacao) || this.colunaEhProntoId(colunaId))) return;
+    if (this.arraste.os && !this.movimentoPermitido(this.arraste, colunaId)) return;
     event.preventDefault();
     this.colunaSobre = colunaId;
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
@@ -413,7 +414,24 @@ export class TarefasPage implements OnInit {
     this.colunaSobre = '';
     if (!arraste || arraste.chave === antesChave) return;
     if (arraste.os && (this.osConcluida(arraste.os.situacao) || this.colunaEhProntoId(colunaId))) return;
+    if (arraste.os && !this.movimentoPermitido(arraste, colunaId)) return;
 
+    if (arraste.os && this.colunaEhBacklogId(colunaId) && !this.colunaEhBacklogId(arraste.colunaId)) {
+      this.devolverAoBacklog(arraste, colunaId, antesChave);
+      return;
+    }
+    if (arraste.os && this.colunaEhBacklogId(arraste.colunaId) && !this.colunaEhBacklogId(colunaId)) {
+      const nome = this.nomeAoPuxar();
+      if (nome && !this.mesmoNome(arraste.os.tecnicoNome, nome)) {
+        this.puxarParaPessoa(arraste, colunaId, antesChave, nome);
+        return;
+      }
+    }
+
+    this.seguirSoltar(arraste, colunaId, antesChave);
+  }
+
+  private seguirSoltar(arraste: CartaoQuadro, colunaId: string, antesChave: string | null): void {
     if (arraste.os && this.quadro === 'os') {
       const nova = this.situacaoAoSoltar(colunaId, arraste.os.situacao);
       if (nova && normalizarSituacaoOs(nova) !== normalizarSituacaoOs(arraste.os.situacao)) {
@@ -421,8 +439,32 @@ export class TarefasPage implements OnInit {
         return;
       }
     }
-
     this.concluirSoltar(arraste, colunaId, antesChave);
+  }
+
+  private devolverAoBacklog(arraste: CartaoQuadro, colunaId: string, antesChave: string | null): void {
+    const os = arraste.os;
+    if (!os?.id || !(os.tecnicoNome || '').trim()) {
+      this.seguirSoltar(arraste, colunaId, antesChave);
+      return;
+    }
+    const anterior = os.tecnicoNome || '';
+    os.tecnicoNome = undefined;
+    this.osService.alterarTecnico(os.id, '').subscribe({
+      next: () => this.seguirSoltar(arraste, colunaId, antesChave),
+      error: () => { os.tecnicoNome = anterior; },
+    });
+  }
+
+  private puxarParaPessoa(arraste: CartaoQuadro, colunaId: string, antesChave: string | null, nome: string): void {
+    const os = arraste.os;
+    if (!os?.id) return;
+    const anterior = os.tecnicoNome || '';
+    os.tecnicoNome = nome;
+    this.osService.alterarTecnico(os.id, nome).subscribe({
+      next: () => this.seguirSoltar(arraste, colunaId, antesChave),
+      error: () => { os.tecnicoNome = anterior || undefined; },
+    });
   }
 
   private soltarOsComStatus(arraste: CartaoQuadro, colunaId: string, antesChave: string | null, situacao: string): void {
@@ -468,25 +510,142 @@ export class TarefasPage implements OnInit {
 
   private concluirSoltar(arraste: CartaoQuadro, colunaId: string, antesChave: string | null, aoConcluir?: () => void): void {
     const origemId = arraste.colunaId;
-    const destino = this.cartoesColuna(colunaId, false).filter(c => c.chave !== arraste.chave);
-    let index = destino.length;
+    const escopo = this.escopoDaColuna(colunaId);
+    if (origemId === colunaId
+      && this.indiceSoltura(colunaId, arraste, antesChave, escopo) === this.indiceNaFila(colunaId, arraste.chave, escopo)) {
+      aoConcluir?.();
+      return;
+    }
+    this.enfileirar(colunaId, arraste, antesChave, escopo);
+    if (origemId !== colunaId) this.enfileirar(origemId, null, null, null, arraste.chave);
+    this.persistirOrdem([origemId, colunaId], aoConcluir);
+  }
+
+  private enfileirar(
+    colunaId: string,
+    arraste: CartaoQuadro | null,
+    antesChave: string | null,
+    escopo: string | null,
+    removerChave?: string,
+  ): void {
+    const chaveRemover = removerChave || arraste?.chave;
+    const base = this.cartoesColuna(colunaId, false).filter(c => c.chave !== chaveRemover);
+    if (!arraste) {
+      this.gravarOrdem(colunaId, base);
+      return;
+    }
+    if (!escopo) {
+      let index = base.length;
+      if (antesChave) {
+        const pos = base.findIndex(c => c.chave === antesChave);
+        if (pos >= 0) index = pos;
+      }
+      base.splice(index, 0, { ...arraste, colunaId });
+      this.gravarOrdem(colunaId, base);
+      return;
+    }
+    const daPessoa = (c: CartaoQuadro) => !!c.os && this.mesmoNome(c.os.tecnicoNome, escopo);
+    const pessoa = base.filter(daPessoa);
+    let index = pessoa.length;
     if (antesChave) {
-      const pos = destino.findIndex(c => c.chave === antesChave);
+      const pos = pessoa.findIndex(c => c.chave === antesChave);
       if (pos >= 0) index = pos;
     }
-    if (origemId === colunaId) {
-      const atual = this.cartoesColuna(origemId, false).findIndex(c => c.chave === arraste.chave);
-      if (index === atual) {
-        aoConcluir?.();
-        return;
-      }
+    const movido = { ...arraste, colunaId };
+    pessoa.splice(index, 0, movido);
+    const slots = base.filter(daPessoa).map(c => c.ordem).sort((a, b) => a - b);
+    const max = base.reduce((m, c) => Math.max(m, c.ordem), -1);
+    slots.push(max + 1);
+    pessoa.forEach((c, i) => { c.ordem = slots[i]; });
+    const porChave = new Map(pessoa.map(c => [c.chave, c]));
+    const full = [...base.map(c => porChave.get(c.chave) ?? c), movido];
+    full.sort((a, b) => a.ordem - b.ordem || a.chave.localeCompare(b.chave));
+    this.gravarOrdem(colunaId, full);
+  }
+
+  private indiceNaFila(colunaId: string, chave: string, escopo: string | null): number {
+    return this.filaEscopo(colunaId, escopo).findIndex(c => c.chave === chave);
+  }
+
+  private indiceSoltura(colunaId: string, arraste: CartaoQuadro, antesChave: string | null, escopo: string | null): number {
+    const lista = this.filaEscopo(colunaId, escopo).filter(c => c.chave !== arraste.chave);
+    if (!antesChave) return lista.length;
+    const pos = lista.findIndex(c => c.chave === antesChave);
+    return pos >= 0 ? pos : lista.length;
+  }
+
+  private filaEscopo(colunaId: string, escopo: string | null): CartaoQuadro[] {
+    const lista = this.cartoesColuna(colunaId, false);
+    if (!escopo) return lista;
+    return lista.filter(c => !!c.os && this.mesmoNome(c.os.tecnicoNome, escopo));
+  }
+
+  private escopoDaColuna(colunaId: string): string | null {
+    if (this.quadro !== 'os' || this.colunaEhBacklogId(colunaId)) return null;
+    return this.nomeEscopoOs();
+  }
+
+  private nomeEscopoOs(): string | null {
+    if (this.appAuth.isAdmin()) {
+      if (!this.pessoaId) return null;
+      return this.tecnicos.find(t => t.id === this.pessoaId)?.nome || null;
     }
-    destino.splice(index, 0, { ...arraste, colunaId });
-    this.gravarOrdem(colunaId, destino);
-    if (origemId !== colunaId) {
-      this.gravarOrdem(origemId, this.cartoesColuna(origemId, false).filter(c => c.chave !== arraste.chave));
+    return this.meuTecnico?.nome || null;
+  }
+
+  private nomeAoPuxar(): string | null {
+    if (!this.appAuth.isAdmin()) return this.meuTecnico?.nome || null;
+    if (!this.pessoaId) return null;
+    return this.tecnicos.find(t => t.id === this.pessoaId)?.nome || null;
+  }
+
+  podeArrastar(cartao: CartaoQuadro): boolean {
+    if (cartao.tarefa) return true;
+    if (!cartao.os) return false;
+    if (this.osConcluida(cartao.os.situacao)) return false;
+    if (this.colunaEhBacklogId(cartao.colunaId)) return this.podePuxarDoBacklog(cartao.os);
+    if (!this.appAuth.isAdmin() && !this.mesmoNome(cartao.os.tecnicoNome, this.meuTecnico?.nome)) return false;
+    return true;
+  }
+
+  private podePuxarDoBacklog(os: BlingOrdemServico): boolean {
+    if (this.appAuth.isAdmin()) return true;
+    if (!this.entradaDaPessoaVazia(this.meuTecnico?.nome)) return false;
+    const tecnico = (os.tecnicoNome || '').trim();
+    return !tecnico || this.mesmoNome(tecnico, this.meuTecnico?.nome);
+  }
+
+  private movimentoPermitido(arraste: CartaoQuadro, colunaId: string): boolean {
+    const os = arraste.os;
+    if (!os) return true;
+    const origemBacklog = this.colunaEhBacklogId(arraste.colunaId);
+    if (!this.appAuth.isAdmin()) {
+      if (this.colunaEhBacklogId(colunaId)) return false;
+      if (origemBacklog) return this.podePuxarDoBacklog(os) && this.colunaEhEntradaId(colunaId);
+      return this.mesmoNome(os.tecnicoNome, this.meuTecnico?.nome);
     }
-    this.persistirOrdem([origemId, colunaId], aoConcluir);
+    return true;
+  }
+
+  private entradaDaPessoaVazia(nome?: string | null): boolean {
+    if (!nome) return false;
+    const entrada = this.colunaEntrada();
+    if (!entrada?.id) return true;
+    return !this.ordens.some(os =>
+      this.colunaIdDaOs(os) === entrada.id
+      && this.mesmoNome(os.tecnicoNome, nome)
+      && !osSituacaoConcluida(os.situacao));
+  }
+
+  textoBacklog(): string {
+    if (this.appAuth.isAdmin()) {
+      return this.pessoaId
+        ? `Puxe o cartão para a Entrada de ${this.pessoaAtualNome}.`
+        : 'Selecione a pessoa e puxe o cartão para a Entrada dela.';
+    }
+    return this.entradaDaPessoaVazia(this.meuTecnico?.nome)
+      ? 'Sua entrada está vazia. Arraste uma OS sem dono para a Entrada.'
+      : 'Quando a sua entrada esvaziar, você pode puxar uma OS sem dono.';
   }
 
   limparArraste(): void {
@@ -818,6 +977,56 @@ export class TarefasPage implements OnInit {
     );
   }
 
+  ordemExecucao(tarefa: Tarefa): number {
+    const index = this.tarefasDaMesmaFila(tarefa).findIndex(t => t.id === tarefa.id);
+    return index >= 0 ? index + 1 : 1;
+  }
+
+  posicoesDaTarefa(tarefa: Tarefa): number[] {
+    const total = Math.max(this.tarefasDaMesmaFila(tarefa).length, 1);
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+
+  podeOrdenarTarefa(tarefa: Tarefa): boolean {
+    if (this.appAuth.isAdmin()) return true;
+    return (tarefa.donoId || '') === (this.meuTecnico?.id || '');
+  }
+
+  definirOrdemExecucao(tarefa: Tarefa, posicao: number | string): void {
+    const destino = Number(posicao);
+    if (!Number.isInteger(destino) || destino < 1) return;
+    const colunaId = this.colunaIdDaTarefa(tarefa);
+    const todos = this.cartoesColuna(colunaId, false);
+    const daPessoa = (c: CartaoQuadro) => !!c.tarefa && this.mesmoDono(c.tarefa, tarefa);
+    const atuais = todos.filter(daPessoa);
+    const atualIndex = atuais.findIndex(c => c.tarefa?.id === tarefa.id);
+    if (atualIndex < 0) return;
+    const index = Math.min(destino, atuais.length) - 1;
+    if (index === atualIndex) return;
+    const movido = atuais[atualIndex];
+    const fila = atuais.filter(c => c.chave !== movido.chave);
+    fila.splice(index, 0, movido);
+    const slots = atuais.map(c => c.ordem).sort((a, b) => a - b);
+    fila.forEach((c, i) => { c.ordem = slots[i]; });
+    const porChave = new Map(fila.map(c => [c.chave, c]));
+    const full = todos.map(c => porChave.get(c.chave) ?? c)
+      .sort((a, b) => a.ordem - b.ordem || a.chave.localeCompare(b.chave));
+    this.gravarOrdem(colunaId, full);
+    this.persistirOrdem([colunaId]);
+  }
+
+  private tarefasDaMesmaFila(tarefa: Tarefa): Tarefa[] {
+    return this.cartoesColuna(this.colunaIdDaTarefa(tarefa), false)
+      .map(c => c.tarefa)
+      .filter((t): t is Tarefa => !!t && this.mesmoDono(t, tarefa));
+  }
+
+  private mesmoDono(a: Tarefa, b: Tarefa): boolean {
+    if ((a.donoId || '') && a.donoId === b.donoId) return true;
+    if (a.donoId || b.donoId) return false;
+    return this.mesmoNome(a.donoNome, b.donoNome) || (!(a.donoNome || '') && !(b.donoNome || ''));
+  }
+
   private cartoesColuna(colunaId: string, filtrar: boolean): CartaoQuadro[] {
     const tarefas = this.quadro === 'tarefas' ? this.tarefas
       .filter(t => this.colunaIdDaTarefa(t) === colunaId && (!filtrar || this.tarefaVisivel(t)))
@@ -830,7 +1039,7 @@ export class TarefasPage implements OnInit {
       }))
       : [];
     const ordens = this.quadro === 'os' ? this.ordens
-      .filter(os => this.colunaIdDaOs(os) === colunaId && (!filtrar || this.osVisivel(os)))
+      .filter(os => this.colunaIdDaOs(os) === colunaId && (!filtrar || this.osVisivel(os, colunaId)))
       .map(os => ({
         chave: `os:${os.id}`,
         tipo: 'os' as const,
@@ -894,8 +1103,33 @@ export class TarefasPage implements OnInit {
   }
 
   textoColunaVazia(coluna: { nome?: string }): string {
+    if (this.colunaEhBacklog(coluna)) return 'Nenhuma OS no backlog';
     if (!this.colunaEhPronto(coluna)) return 'Solte aqui';
     return this.diaPronto === this.hoje ? 'Nenhuma OS concluída hoje' : 'Nenhuma OS concluída neste dia';
+  }
+
+  colunaEhBacklog(coluna: { nome?: string }): boolean {
+    return this.semAcento(coluna.nome) === 'backlog';
+  }
+
+  private colunaEhBacklogId(colunaId: string): boolean {
+    return this.colunasOs.some(c => c.id === colunaId && this.colunaEhBacklog(c));
+  }
+
+  private colunaEhEntrada(coluna: { nome?: string }): boolean {
+    return this.semAcento(coluna.nome) === 'entrada';
+  }
+
+  private colunaEhEntradaId(colunaId: string): boolean {
+    return this.colunasOs.some(c => c.id === colunaId && this.colunaEhEntrada(c));
+  }
+
+  private colunaBacklog(): QuadroColuna | undefined {
+    return this.colunasOs.find(c => this.colunaEhBacklog(c));
+  }
+
+  private colunaEntrada(): QuadroColuna | undefined {
+    return this.colunasOs.find(c => this.colunaEhEntrada(c));
   }
 
   private colunaEhProntoId(colunaId: string): boolean {
@@ -922,7 +1156,7 @@ export class TarefasPage implements OnInit {
       && !this.situacaoDaColuna(this.colunasOs.find(c => c.id === salva.colunaId)?.nome)
       && !this.colunaEhProntoId(salva.colunaId);
     if (salvaValida && salva) return salva.colunaId;
-    return this.colunasOs.find(c => !this.colunaEhPronto(c))?.id || '';
+    return this.colunaBacklog()?.id || this.colunasOs.find(c => !this.colunaEhPronto(c))?.id || '';
   }
 
   private colunaDoStatus(situacao?: string | null): string | null {
@@ -937,8 +1171,8 @@ export class TarefasPage implements OnInit {
     return [tarefa.titulo, tarefa.descricao, this.nomeDono(tarefa)].join(' ').toLowerCase().includes(termo);
   }
 
-  private osVisivel(os: BlingOrdemServico): boolean {
-    if (!this.osDaPessoa(os)) return false;
+  private osVisivel(os: BlingOrdemServico, colunaId?: string): boolean {
+    if (!(colunaId && this.colunaEhBacklogId(colunaId)) && !this.osDaPessoa(os)) return false;
     const termo = this.busca.trim().toLowerCase();
     if (!termo) return true;
     return [os.numero, os.contato?.nome, this.equipamento(os), os.defeito, os.tecnicoNome, os.situacao]

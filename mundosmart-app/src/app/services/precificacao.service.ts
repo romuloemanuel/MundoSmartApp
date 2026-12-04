@@ -1,14 +1,20 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { DepreciacaoModelo, PrecificacaoCadastro, PrecoModelo, RegrasPrecificacao } from '../config/precificacao.config';
 
 @Injectable({ providedIn: 'root' })
 export class PrecificacaoService {
   private readonly api = `${environment.apiUrl}/precificacao`;
+  private readonly mudou = new Subject<PrecificacaoCadastro>();
+  readonly mudou$ = this.mudou.asObservable();
 
   constructor(private http: HttpClient) {}
+
+  avisar(doc: PrecificacaoCadastro): void {
+    this.mudou.next(doc);
+  }
 
   obter(): Observable<PrecificacaoCadastro> {
     return this.http.get<PrecificacaoCadastro>(this.api);
@@ -36,5 +42,9 @@ export class PrecificacaoService {
 
   salvarCotacao(valor: number): Observable<PrecificacaoCadastro> {
     return this.http.put<PrecificacaoCadastro>(`${this.api}/cotacao`, { valor });
+  }
+
+  atualizarCotacao(): Observable<PrecificacaoCadastro> {
+    return this.http.post<PrecificacaoCadastro>(`${this.api}/cotacao/atualizar`, {});
   }
 }

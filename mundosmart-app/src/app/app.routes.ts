@@ -181,9 +181,8 @@ export const routes: Routes = [
       },
       {
         path: 'vendas-celulares/precificar',
-        loadComponent: () =>
-          import('./pages/vendas-celulares/precificar/precificar').then(m => m.PrecificarAparelhoPage),
-        title: 'Precificar aparelho',
+        redirectTo: 'vendas-celulares/custos',
+        pathMatch: 'full',
       },
       {
         path: 'vendas-celulares/precos',
@@ -194,7 +193,6 @@ export const routes: Routes = [
       },
       {
         path: 'vendas-celulares/custos',
-        canActivate: [adminGuard],
         loadComponent: () =>
           import('./pages/vendas-celulares/custos/custos').then(m => m.CustosCompraPage),
         title: 'Custos da compra',

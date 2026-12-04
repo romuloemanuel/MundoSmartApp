@@ -2,34 +2,27 @@
   <header>
     <p class="eyebrow">Vendas de celulares</p>
     <h1>Custos da compra</h1>
-    <p class="sub">
-      O que a loja pode pagar sai do dólar deste mês, menos a avaria da versão.
-      Atualize a cotação todo mês. Cada linha e cada versão tem o próprio custo.
-    </p>
+    <p class="sub">O preço do fornecedor fica em reais e vira dólar na cotação do dia. Na compra vale o menor dos dois, menos a avaria.</p>
   </header>
 
-  <section class="cotacao" [class.atrasada]="!carregando && !cotacaoDesteMes">
+  <section class="cotacao" [class.atrasada]="!carregando && !(cotacao.valor > 0)">
     <div>
-      <p class="kicker">Dólar de {{ mesExibido }}</p>
-      <p class="hint" *ngIf="cotacaoDesteMes">Esta cotação vale para o mês inteiro.</p>
-      <p class="hint aviso" *ngIf="!carregando && !cotacaoDesteMes">
-        A cotação deste mês ainda não foi atualizada. O colaborador continua vendo o mês anterior até você salvar.
+      <p class="kicker">Dólar comercial</p>
+      <strong class="valor" *ngIf="cotacao.valor > 0">{{ textoCotacao() }}</strong>
+      <p class="hint" *ngIf="cotacao.valor > 0">
+        {{ cotacao.fonte || 'Banco Central (PTAX)' }}
+        <span *ngIf="cotacao.dataReferencia"> · cotação de {{ cotacao.dataReferencia }}</span>
       </p>
+      <p class="hint" *ngIf="cotacao.consultadoEm">Consultado em {{ cotacao.consultadoEm }}. A consulta se repete a cada 30 minutos.</p>
+      <p class="hint aviso" *ngIf="!carregando && !(cotacao.valor > 0)">Ainda não há cotação do Banco Central.</p>
     </div>
-    <form (ngSubmit)="salvarCotacao()">
-      <label>
-        Reais por dólar
-        <input
-          name="cotacao"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder="Ex.: 5,80"
-          [(ngModel)]="cotacaoTexto"
-        />
-      </label>
-      <button type="submit" [disabled]="salvandoCotacao">Salvar cotação</button>
-    </form>
+    <button *ngIf="appAuth.isAdmin()" type="button" (click)="atualizarCotacao()" [disabled]="atualizandoCotacao">Consultar agora</button>
   </section>
+
+  <h2>Quanto dá para pagar</h2>
+  <app-precificar-aparelho [embutido]="true" />
+
+  <h2>Custos de cada versão</h2>
 
   <section class="tabela" *ngIf="linhasIphone.length">
     <div class="linhas">
@@ -45,40 +38,57 @@
         <thead>
           <tr>
             <th>Versão</th>
-            <th>Custo em dólar</th>
-            <th>Em reais</th>
+            <th>Preço do fornecedor</th>
+            <th>Em dólar</th>
+            <th>Para compra</th>
             <th *ngFor="let avaria of avariasPadrao">{{ avaria.nome }}</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let versao of versoesDaLinha">
             <th>{{ nomeVersao(versao) }}</th>
-            <td>
+            <td *ngIf="appAuth.isAdmin(); else reaisLido">
               <input
                 type="text"
                 inputmode="decimal"
-                [value]="valorDolar(versao.modeloId) || ''"
-                (change)="definirDolar(versao, $any($event.target).value)"
+                [value]="valorReais(versao.modeloId) || ''"
+                (change)="definirFornecedor(versao, $any($event.target).value)"
               />
+            </td>
+            <ng-template #reaisLido>
+              <td>
+                <span *ngIf="valorReais(versao.modeloId) > 0">{{ dinheiro(valorReais(versao.modeloId)) }}</span>
+                <span class="sem-valor" *ngIf="!(valorReais(versao.modeloId) > 0)">Sem valor</span>
+              </td>
+            </ng-template>
+            <td>
+              <span *ngIf="valorDolar(versao.modeloId) > 0">US$ {{ dolar(valorDolar(versao.modeloId)) }}</span>
+              <span class="sem-valor" *ngIf="!(valorDolar(versao.modeloId) > 0)">Sem valor</span>
             </td>
             <td>
               <strong *ngIf="reaisDaVersao(versao.modeloId) > 0">{{ dinheiro(reaisDaVersao(versao.modeloId)) }}</strong>
               <span class="sem-valor" *ngIf="!(reaisDaVersao(versao.modeloId) > 0)">Sem valor</span>
             </td>
             <td *ngFor="let avaria of avariasPadrao">
-              <input
-                type="text"
-                inputmode="decimal"
-                [value]="valorAvaria(versao.modeloId, avaria.id) || ''"
-                (change)="definirAvaria(versao, avaria.id, $any($event.target).value)"
-              />
-              <em *ngIf="avaria.id === 'camera'">{{ avaria.aviso }}</em>
+              <ng-container *ngIf="appAuth.isAdmin(); else avariaLida">
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  [value]="valorAvaria(versao.modeloId, avaria.id) || ''"
+                  (change)="definirAvaria(versao, avaria.id, $any($event.target).value)"
+                />
+              </ng-container>
+              <ng-template #avariaLida>
+                <strong *ngIf="valorAvaria(versao.modeloId, avaria.id) > 0">{{ dinheiro(valorAvaria(versao.modeloId, avaria.id)) }}</strong>
+                <span class="sem-valor" *ngIf="!(valorAvaria(versao.modeloId, avaria.id) > 0)">Sem valor</span>
+              </ng-template>
+              <em *ngIf="avaria.id === 'camera' && avisoAvaria(versao.modeloId)">{{ avisoAvaria(versao.modeloId) }}</em>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p class="hint">Digite o valor e saia do campo para salvar a versão. A câmera avisa que precisa passar pela assistência.</p>
+    <p class="hint" *ngIf="appAuth.isAdmin()">Digite o preço do fornecedor em reais e saia do campo. Esse valor vira dólar na cotação de agora e não acompanha uma alta do dólar. Na compra vale o menor entre os dois.</p>
   </section>
 
   <p class="hint" *ngIf="carregando">Carregando custos…</p>

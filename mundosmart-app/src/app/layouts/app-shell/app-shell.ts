@@ -98,8 +98,7 @@ const SIDEBAR_AUTO_FECHAR_ATE = 1400;
                   <span class="nav-grupo-seta" aria-hidden="true"></span>
                 </button>
                 <div class="nav-submenu" *ngIf="submenuPrecificacaoAberto">
-                  <a routerLink="/vendas-celulares/precificar" routerLinkActive="active" (click)="aoClicarItemCelulares()">Precificar</a>
-                  <a *ngIf="appAuth.isAdmin()" routerLink="/vendas-celulares/custos" routerLinkActive="active" (click)="aoClicarItemCelulares()">Custos</a>
+                  <a routerLink="/vendas-celulares/custos" routerLinkActive="active" (click)="aoClicarItemCelulares()">Custos</a>
                   <a *ngIf="appAuth.isAdmin()" routerLink="/vendas-celulares/precos" routerLinkActive="active" (click)="aoClicarItemCelulares()">Preços</a>
                 </div>
               </div>

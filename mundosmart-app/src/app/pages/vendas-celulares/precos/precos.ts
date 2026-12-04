@@ -245,6 +245,7 @@ export class PrecosAparelhoPage implements OnInit {
         percentual: Number(item.percentual) || 0,
       })),
       valorDolar: depreciacaoDoModelo(this.depreciacoes, this.depModelo.id)?.valorDolar ?? 0,
+      valorReais: depreciacaoDoModelo(this.depreciacoes, this.depModelo.id)?.valorReais ?? 0,
       avarias: this.depAvarias.map(item => ({
         ...item,
         valor: Number(item.valor) || 0,

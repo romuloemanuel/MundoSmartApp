@@ -245,6 +245,18 @@
   box-shadow: inset 0 0 0 1px #2563eb;
 }
 
+.coluna.backlog {
+  background: #f1f5f9;
+  border-style: dashed;
+}
+
+.coluna-nota {
+  margin: 0 12px 8px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .coluna-topo {
   display: flex;
   align-items: center;
@@ -405,6 +417,11 @@
   cursor: grabbing;
 }
 
+.card.sem-arraste,
+.card.sem-arraste:active {
+  cursor: default;
+}
+
 .card select,
 .card a,
 .card button,
@@ -479,6 +496,21 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.ordem-exec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.ordem-exec select {
+  width: 64px;
+  cursor: pointer;
 }
 
 .card-meta {

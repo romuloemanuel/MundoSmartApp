@@ -1,8 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AparelhosService } from '../../../services/aparelhos';
+import { AppAuthService } from '../../../services/app-auth';
 import { PrecificacaoService } from '../../../services/precificacao.service';
+import { PrecificarAparelhoPage } from '../precificar/precificar';
 import { MODELO_LIMITE_LISTA } from '../../../config/aparelhos.config';
 import { avisarErroUsuario, avisarSucessoUsuario } from '../../../services/user-feedback.service';
 import {
@@ -13,49 +15,45 @@ import {
   RegrasPrecificacao,
   VersaoCatalogo,
   agruparIphones,
-  competenciaBrasil,
   depreciacaoDoModelo,
   mesclarAvarias,
   nomeDaVersao,
-  nomeDoMes,
   normalizarCadastro,
   numeroDe,
   regrasPadrao,
+  dolarDoFornecedor,
+  valorDeCompra,
 } from '../../../config/precificacao.config';
 
 @Component({
   selector: 'app-custos-compra',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PrecificarAparelhoPage],
   templateUrl: './custos.html',
   styleUrl: './custos.scss',
 })
-export class CustosCompraPage implements OnInit {
+export class CustosCompraPage implements OnInit, OnDestroy {
   readonly avariasPadrao = AVARIAS_PADRAO;
-  readonly mesAtual = competenciaBrasil();
+  private readonly atualizacaoMs = 30 * 60 * 1000;
+  private relogio?: ReturnType<typeof setInterval>;
 
-  cotacao: CotacaoDolar = { valor: 0, competencia: '' };
-  cotacaoTexto = '';
+  cotacao: CotacaoDolar = { valor: 0, competencia: '', fonte: '', consultadoEm: '', dataReferencia: '' };
   regras: RegrasPrecificacao = regrasPadrao();
   depreciacoes: DepreciacaoModelo[] = [];
   iphones: VersaoCatalogo[] = [];
   linhaAtual = '';
   carregando = true;
-  salvandoCotacao = false;
+  atualizandoCotacao = false;
 
   constructor(
     private aparelhos: AparelhosService,
     private precificacao: PrecificacaoService,
+    public appAuth: AppAuthService,
   ) {}
 
   ngOnInit(): void {
-    this.precificacao.obter().subscribe({
-      next: doc => this.aplicar(doc),
-      error: () => {
-        this.carregando = false;
-        avisarErroUsuario('Não foi possível carregar os custos.');
-      },
-    });
+    this.carregar();
+    this.relogio = setInterval(() => this.carregar(), this.atualizacaoMs);
     this.aparelhos.listarMarcas(undefined, 'Celular').subscribe({
       next: lista => {
         const iphone = (lista ?? []).find(marca => this.normalizar(marca.nome) === 'iphone');
@@ -76,22 +74,16 @@ export class CustosCompraPage implements OnInit {
       .sort((a, b) => a.versaoOrdem - b.versaoOrdem || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
   }
 
-  get cotacaoDesteMes(): boolean {
-    return this.cotacao.competencia === this.mesAtual && this.cotacao.valor > 0;
-  }
-
-  get mesExibido(): string {
-    return nomeDoMes(this.cotacao.competencia || this.mesAtual);
-  }
-
   reaisDaVersao(modeloId: string): number {
-    const dolar = this.valorDolar(modeloId);
-    if (!(dolar > 0) || !(this.cotacao.valor > 0)) return 0;
-    return this.arredondar(dolar * this.cotacao.valor);
+    return valorDeCompra(this.valorReais(modeloId), this.valorDolar(modeloId), this.cotacao.valor);
   }
 
   valorDolar(modeloId: string): number {
     return depreciacaoDoModelo(this.depreciacoes, modeloId)?.valorDolar ?? 0;
+  }
+
+  valorReais(modeloId: string): number {
+    return depreciacaoDoModelo(this.depreciacoes, modeloId)?.valorReais ?? 0;
   }
 
   valorAvaria(modeloId: string, avariaId: string): number {
@@ -102,48 +94,61 @@ export class CustosCompraPage implements OnInit {
     return nomeDaVersao(versao);
   }
 
-  salvarCotacao(): void {
-    const valor = numeroDe(this.cotacaoTexto);
-    if (!(valor > 0)) {
-      avisarErroUsuario('Informe quantos reais vale um dólar.');
-      return;
-    }
-    if (valor > 100) {
-      avisarErroUsuario('A cotação informada é alta demais.');
-      return;
-    }
-    this.salvandoCotacao = true;
-    this.precificacao.salvarCotacao(valor).subscribe({
+  avisoAvaria(modeloId: string): string {
+    return this.avariasDe(modeloId).find(item => item.id === 'camera')?.aviso?.trim() || '';
+  }
+
+  dolar(valor: number): string {
+    return valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.relogio);
+  }
+
+  atualizarCotacao(): void {
+    this.atualizandoCotacao = true;
+    this.precificacao.atualizarCotacao().subscribe({
       next: doc => {
         this.aplicar(doc);
-        this.salvandoCotacao = false;
-        avisarSucessoUsuario(`Dólar de ${nomeDoMes(this.mesAtual)} salvo.`);
+        this.precificacao.avisar(doc);
+        this.atualizandoCotacao = false;
+        avisarSucessoUsuario('Cotação do Banco Central atualizada.');
       },
       error: () => {
-        this.salvandoCotacao = false;
-        avisarErroUsuario('Não foi possível salvar a cotação.');
+        this.atualizandoCotacao = false;
+        avisarErroUsuario('O Banco Central não devolveu a cotação agora.');
       },
     });
   }
 
-  definirDolar(versao: VersaoCatalogo, texto: string): void {
-    const valor = this.arredondar(numeroDe(String(texto)));
-    if (valor === this.valorDolar(versao.modeloId)) return;
-    this.salvarVersao(versao, valor, this.avariasDe(versao.modeloId));
+  definirFornecedor(versao: VersaoCatalogo, texto: string): void {
+    const reais = this.arredondar(numeroDe(String(texto)));
+    if (reais === this.valorReais(versao.modeloId)) return;
+    if (reais > 0 && !(this.cotacao.valor > 0)) {
+      avisarErroUsuario('A cotação do Banco Central ainda não chegou. Sem ela o preço não vira dólar.');
+      return;
+    }
+    const dolar = dolarDoFornecedor(reais, this.cotacao.valor);
+    this.salvarVersao(versao, dolar, reais, this.avariasDe(versao.modeloId));
   }
 
   definirAvaria(versao: VersaoCatalogo, avariaId: string, texto: string): void {
     const valor = this.arredondar(numeroDe(String(texto)));
     if (valor === this.valorAvaria(versao.modeloId, avariaId)) return;
     const avarias = this.avariasDe(versao.modeloId).map(item => item.id === avariaId ? { ...item, valor } : item);
-    this.salvarVersao(versao, this.valorDolar(versao.modeloId), avarias);
+    this.salvarVersao(versao, this.valorDolar(versao.modeloId), this.valorReais(versao.modeloId), avarias);
   }
 
   dinheiro(valor: number): string {
     return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 
-  private salvarVersao(versao: VersaoCatalogo, valorDolar: number, avarias: AvariaPreco[]): void {
+  textoCotacao(): string {
+    return this.cotacao.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  }
+
+  private salvarVersao(versao: VersaoCatalogo, valorDolar: number, valorReais: number, avarias: AvariaPreco[]): void {
     const atual = depreciacaoDoModelo(this.depreciacoes, versao.modeloId);
     const regras = atual ?? this.regras;
     this.precificacao.salvarDepreciacao({
@@ -155,10 +160,12 @@ export class CustosCompraPage implements OnInit {
       adicionalNaoOriginal: regras.adicionalNaoOriginal,
       itens: regras.itens,
       valorDolar,
+      valorReais,
       avarias,
     }).subscribe({
       next: doc => {
         this.aplicar(doc);
+        this.precificacao.avisar(doc);
         avisarSucessoUsuario(`Custo salvo para ${nomeDaVersao(versao)}.`);
       },
       error: () => avisarErroUsuario('Não foi possível salvar o custo desta versão.'),
@@ -174,8 +181,20 @@ export class CustosCompraPage implements OnInit {
     };
     this.depreciacoes = cadastro.depreciacoes;
     this.cotacao = cadastro.cotacao;
-    this.cotacaoTexto = cadastro.cotacao.valor > 0 ? String(cadastro.cotacao.valor).replace('.', ',') : '';
     this.carregando = false;
+  }
+
+  private carregar(): void {
+    this.precificacao.obter().subscribe({
+      next: doc => {
+        this.aplicar(doc);
+        this.precificacao.avisar(doc);
+      },
+      error: () => {
+        if (this.carregando) avisarErroUsuario('Não foi possível carregar os custos.');
+        this.carregando = false;
+      },
+    });
   }
 
   private avariasDe(modeloId: string): AvariaPreco[] {

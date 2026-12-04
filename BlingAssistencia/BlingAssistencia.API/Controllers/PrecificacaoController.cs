@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MundoSmart.BlingAssistencia.API.Models.Mongo;
 using MundoSmart.BlingAssistencia.API.Repositories;
+using MundoSmart.BlingAssistencia.API.Services;
 
 namespace MundoSmart.BlingAssistencia.API.Controllers;
 
@@ -10,10 +11,12 @@ namespace MundoSmart.BlingAssistencia.API.Controllers;
 public class PrecificacaoController : ControllerBase
 {
     private readonly IPrecificacaoRepository _precificacao;
+    private readonly ICotacaoDolarService _cotacao;
 
-    public PrecificacaoController(IPrecificacaoRepository precificacao)
+    public PrecificacaoController(IPrecificacaoRepository precificacao, ICotacaoDolarService cotacao)
     {
         _precificacao = precificacao;
+        _cotacao = cotacao;
     }
 
     [HttpGet]
@@ -61,7 +64,8 @@ public class PrecificacaoController : ControllerBase
             PercentualPorPonto = PrecificacaoPadrao.Limitar(pedido.PercentualPorPonto, 5m),
             AdicionalNaoOriginal = PrecificacaoPadrao.Limitar(pedido.AdicionalNaoOriginal, 80m),
             Itens = PrecificacaoPadrao.Mesclar(pedido.Itens),
-            ValorDolar = PrecificacaoPadrao.Limitar(pedido.ValorDolar, 100_000m),
+            ValorDolar = PrecificacaoPadrao.LimitarDolar(pedido.ValorDolar),
+            ValorReais = PrecificacaoPadrao.Limitar(pedido.ValorReais, 100_000m),
             Avarias = PrecificacaoPadrao.MesclarAvarias(pedido.Avarias),
         };
 
@@ -128,6 +132,17 @@ public class PrecificacaoController : ControllerBase
             return BadRequest(new { erro = "A cotação informada é alta demais." });
 
         return Ok(await _precificacao.SalvarCotacaoAsync(pedido.Valor, cancellationToken));
+    }
+
+    [Authorize(Roles = AppRoles.AdminOuRoot)]
+    [HttpPost("cotacao/atualizar")]
+    public async Task<IActionResult> AtualizarCotacao(CancellationToken cancellationToken)
+    {
+        var doc = await _cotacao.AtualizarAsync(cancellationToken);
+        if (doc == null)
+            return BadRequest(new { erro = "O Banco Central não devolveu a cotação agora. A última consulta válida continua valendo." });
+
+        return Ok(doc);
     }
 
     [Authorize(Roles = AppRoles.AdminOuRoot)]

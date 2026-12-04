@@ -38,9 +38,21 @@ public class PrecificacaoCotacaoData
     [BsonElement("valor")]
     public decimal Valor { get; set; }
 
-    /// <summary>Mês da cotação, no formato aaaa-mm.</summary>
+    /// <summary>Mês em que esta cotação está valendo, no formato aaaa-mm.</summary>
     [BsonElement("competencia")]
     public string Competencia { get; set; } = string.Empty;
+
+    /// <summary>Origem do valor. A consulta automática usa o PTAX do Banco Central.</summary>
+    [BsonElement("fonte")]
+    public string Fonte { get; set; } = string.Empty;
+
+    /// <summary>Quando a cotação foi consultada, no relógio de Brasília (dd/MM/aaaa HH:mm).</summary>
+    [BsonElement("consultadoEm")]
+    public string ConsultadoEm { get; set; } = string.Empty;
+
+    /// <summary>Data da cotação publicada pela fonte (dd/MM/aaaa HH:mm).</summary>
+    [BsonElement("dataReferencia")]
+    public string DataReferencia { get; set; } = string.Empty;
 }
 
 public class PrecificacaoItemData
@@ -111,9 +123,13 @@ public class PrecificacaoDepreciacaoData
     [BsonElement("itens")]
     public List<PrecificacaoItemData> Itens { get; set; } = PrecificacaoPadrao.Itens();
 
-    /// <summary>Quanto a loja paga, em dólar, por esta versão em bom estado.</summary>
+    /// <summary>Preço do fornecedor convertido em dólar na cotação do dia em que foi cadastrado.</summary>
     [BsonElement("valorDolar")]
     public decimal ValorDolar { get; set; }
+
+    /// <summary>Preço do fornecedor em reais. Não muda quando o dólar muda.</summary>
+    [BsonElement("valorReais")]
+    public decimal ValorReais { get; set; }
 
     /// <summary>Quanto tirar, em reais, por avaria desta versão.</summary>
     [BsonElement("avarias")]
@@ -149,6 +165,7 @@ public class PrecificacaoDepreciacaoPedido : PrecificacaoRegrasPedido
     public string ModeloId { get; set; } = string.Empty;
     public string Modelo { get; set; } = string.Empty;
     public decimal ValorDolar { get; set; }
+    public decimal ValorReais { get; set; }
     public List<PrecificacaoAvariaData> Avarias { get; set; } = [];
 }
 
@@ -241,6 +258,21 @@ public static class PrecificacaoPadrao
         if (valor < 0) return 0;
         if (valor > maximo) return maximo;
         return Math.Round(valor, 2, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>PTAX publica quatro casas. O arredondamento de centavos esconderia a cotação.</summary>
+    public static decimal LimitarDolar(decimal valor)
+    {
+        if (valor < 0) return 0;
+        if (valor > 100_000m) return 100_000m;
+        return Math.Round(valor, 4, MidpointRounding.AwayFromZero);
+    }
+
+    public static decimal LimitarCotacao(decimal valor)
+    {
+        if (valor < 0) return 0;
+        if (valor > 100m) return 100m;
+        return Math.Round(valor, 4, MidpointRounding.AwayFromZero);
     }
 
     public static string ChaveConfig(string valor) =>

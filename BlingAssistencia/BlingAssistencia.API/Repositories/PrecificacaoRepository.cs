@@ -13,6 +13,7 @@ public interface IPrecificacaoRepository
     Task<PrecificacaoData?> ExcluirPrecoAsync(string id, CancellationToken cancellationToken = default);
     Task<PrecificacaoData> SalvarDepreciacaoAsync(PrecificacaoDepreciacaoData depreciacao, CancellationToken cancellationToken = default);
     Task<PrecificacaoData> SalvarCotacaoAsync(decimal valor, CancellationToken cancellationToken = default);
+    Task<PrecificacaoData> SalvarCotacaoOficialAsync(decimal valor, string dataReferencia, CancellationToken cancellationToken = default);
     Task<PrecificacaoData?> ExcluirDepreciacaoAsync(string modeloId, CancellationToken cancellationToken = default);
 }
 
@@ -91,6 +92,27 @@ public class PrecificacaoRepository : IPrecificacaoRepository
         {
             Valor = PrecificacaoPadrao.Limitar(valor, 100m),
             Competencia = HorarioBrasil.Agora.ToString("yyyy-MM"),
+            Fonte = "Informada na loja",
+            ConsultadoEm = HorarioBrasil.Agora.ToString("dd/MM/yyyy HH:mm"),
+        };
+        await SalvarAsync(doc, cancellationToken);
+        return doc;
+    }
+
+    public async Task<PrecificacaoData> SalvarCotacaoOficialAsync(
+        decimal valor,
+        string dataReferencia,
+        CancellationToken cancellationToken = default)
+    {
+        var doc = await ObterAsync(cancellationToken);
+        var agora = HorarioBrasil.Agora;
+        doc.Cotacao = new PrecificacaoCotacaoData
+        {
+            Valor = PrecificacaoPadrao.LimitarCotacao(valor),
+            Competencia = agora.ToString("yyyy-MM"),
+            Fonte = "Banco Central (PTAX)",
+            ConsultadoEm = agora.ToString("dd/MM/yyyy HH:mm"),
+            DataReferencia = (dataReferencia ?? string.Empty).Trim(),
         };
         await SalvarAsync(doc, cancellationToken);
         return doc;
@@ -124,8 +146,11 @@ public class PrecificacaoRepository : IPrecificacaoRepository
         doc.Itens = PrecificacaoPadrao.Mesclar(doc.Itens);
         doc.Precos ??= [];
         doc.Cotacao ??= new PrecificacaoCotacaoData();
-        doc.Cotacao.Valor = PrecificacaoPadrao.Limitar(doc.Cotacao.Valor, 100m);
+        doc.Cotacao.Valor = PrecificacaoPadrao.LimitarCotacao(doc.Cotacao.Valor);
         doc.Cotacao.Competencia = CompetenciaDe(doc.Cotacao.Competencia);
+        doc.Cotacao.Fonte = TextoCurto(doc.Cotacao.Fonte, 80);
+        doc.Cotacao.ConsultadoEm = TextoCurto(doc.Cotacao.ConsultadoEm, 32);
+        doc.Cotacao.DataReferencia = TextoCurto(doc.Cotacao.DataReferencia, 32);
         doc.Depreciacoes = OrdenarDepreciacoes(doc.Depreciacoes);
         return doc;
     }
@@ -146,7 +171,8 @@ public class PrecificacaoRepository : IPrecificacaoRepository
                 item.PercentualPorPonto = PrecificacaoPadrao.Limitar(item.PercentualPorPonto, 5m);
                 item.AdicionalNaoOriginal = PrecificacaoPadrao.Limitar(item.AdicionalNaoOriginal, 80m);
                 item.Itens = PrecificacaoPadrao.Mesclar(item.Itens);
-                item.ValorDolar = PrecificacaoPadrao.Limitar(item.ValorDolar, 100_000m);
+                item.ValorDolar = PrecificacaoPadrao.LimitarDolar(item.ValorDolar);
+                item.ValorReais = PrecificacaoPadrao.Limitar(item.ValorReais, 100_000m);
                 item.Avarias = PrecificacaoPadrao.MesclarAvarias(item.Avarias);
                 return item;
             })
@@ -159,5 +185,11 @@ public class PrecificacaoRepository : IPrecificacaoRepository
     {
         var texto = (valor ?? string.Empty).Trim();
         return System.Text.RegularExpressions.Regex.IsMatch(texto, @"^\d{4}-\d{2}$") ? texto : string.Empty;
+    }
+
+    private static string TextoCurto(string? valor, int limite)
+    {
+        var texto = (valor ?? string.Empty).Trim();
+        return texto.Length <= limite ? texto : texto[..limite];
     }
 }

@@ -55,12 +55,16 @@ export interface DepreciacaoModelo extends RegrasPrecificacao {
   modeloId: string;
   modelo: string;
   valorDolar: number;
+  valorReais: number;
   avarias: AvariaPreco[];
 }
 
 export interface CotacaoDolar {
   valor: number;
   competencia: string;
+  fonte: string;
+  consultadoEm: string;
+  dataReferencia: string;
 }
 
 export interface IphoneVersao {
@@ -146,8 +150,11 @@ export function normalizarCadastro(doc: Partial<PrecificacaoCadastro> | null | u
       valorBom: Number(preco.valorBom) || 0,
     })),
     cotacao: {
-      valor: limitar(Number(doc?.cotacao?.valor) || 0, 100),
+      valor: limitarCotacao(Number(doc?.cotacao?.valor) || 0),
       competencia: /^\d{4}-\d{2}$/.test(doc?.cotacao?.competencia ?? '') ? doc!.cotacao!.competencia : '',
+      fonte: (doc?.cotacao?.fonte ?? '').trim().slice(0, 80),
+      consultadoEm: (doc?.cotacao?.consultadoEm ?? '').trim().slice(0, 32),
+      dataReferencia: (doc?.cotacao?.dataReferencia ?? '').trim().slice(0, 32),
     },
     depreciacoes: (doc?.depreciacoes ?? [])
       .filter(item => !!item.modeloId?.trim())
@@ -159,7 +166,8 @@ export function normalizarCadastro(doc: Partial<PrecificacaoCadastro> | null | u
         modelo: item.modelo ?? '',
         percentualPorPonto: limitar(Number(item.percentualPorPonto ?? base.percentualPorPonto), 5),
         adicionalNaoOriginal: limitar(Number(item.adicionalNaoOriginal ?? base.adicionalNaoOriginal), 80),
-        valorDolar: limitar(Number(item.valorDolar) || 0, 100_000),
+        valorDolar: limitarDolar(Number(item.valorDolar) || 0),
+        valorReais: limitar(Number(item.valorReais) || 0, 100_000),
         avarias: mesclarAvarias(item.avarias),
         itens: base.itens.map(padrao => {
           const salvo = (item.itens ?? []).find(entrada => entrada.id === padrao.id);
@@ -356,6 +364,29 @@ function linhasBateria(
 function faixaDe(valor: string): FaixaDesvalorizacao {
   if (valor === 'pouco' || valor === 'mais' || valor === 'mais-ainda') return valor;
   return 'mais';
+}
+
+/** Preço de compra: o menor entre o valor em reais do fornecedor e esse valor convertido pelo dólar de agora. */
+export function valorDeCompra(valorReais: number, valorDolar: number, cotacao: number): number {
+  const fixo = valorReais > 0 ? round2(valorReais) : 0;
+  const dolarizado = valorDolar > 0 && cotacao > 0 ? round2(valorDolar * cotacao) : 0;
+  if (fixo > 0 && dolarizado > 0) return Math.min(fixo, dolarizado);
+  return fixo || dolarizado;
+}
+
+export function dolarDoFornecedor(valorReais: number, cotacao: number): number {
+  if (!(valorReais > 0) || !(cotacao > 0)) return 0;
+  return limitarDolar(valorReais / cotacao);
+}
+
+function limitarDolar(valor: number): number {
+  if (!Number.isFinite(valor) || valor < 0) return 0;
+  return Math.min(100_000, Math.round(valor * 10000) / 10000);
+}
+
+function limitarCotacao(valor: number): number {
+  if (!Number.isFinite(valor) || valor < 0) return 0;
+  return Math.min(100, Math.round(valor * 10000) / 10000);
 }
 
 function limitar(valor: number, maximo: number): number {

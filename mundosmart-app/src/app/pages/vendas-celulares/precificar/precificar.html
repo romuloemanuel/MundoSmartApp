@@ -1,10 +1,10 @@
 <div class="precificar">
-  <header>
+  <header *ngIf="!embutido">
     <h1>Precificar</h1>
     <a *ngIf="appAuth.isAdmin()" routerLink="/vendas-celulares/custos">Cadastrar custos</a>
   </header>
 
-  <p class="faixa-mes" *ngIf="!carregando && !cotacaoVigente">
+  <p class="faixa-mes" *ngIf="!embutido && !carregando && !cotacaoVigente">
     A cotação deste mês ainda não foi atualizada.
     <a *ngIf="appAuth.isAdmin()" routerLink="/vendas-celulares/custos">Cadastrar o dólar</a>
   </p>
@@ -32,9 +32,9 @@
         <span>Aparelho bom</span>
         <div *ngIf="baseReais > 0">
           <strong>{{ dinheiro(baseReais) }}</strong>
-          <small>US$ {{ dolar(valorDolar(versao.modeloId)) }} × {{ dinheiro(cotacao.valor) }}</small>
+          <small>{{ explicacaoBase }}</small>
         </div>
-        <strong class="falta" *ngIf="!(baseReais > 0)">Sem custo em dólar</strong>
+        <strong class="falta" *ngIf="!(baseReais > 0)">Sem preço do fornecedor</strong>
       </div>
 
       <ul class="avarias">
@@ -82,7 +82,7 @@
 
     <ng-container *ngIf="desejado as item">
       <p class="escolhido">{{ item.marca }} {{ item.modelo }} · {{ item.configuracao }} · {{ item.cor }} · {{ dinheiro(item.valorVenda || 0) }}</p>
-      <p class="hint aviso" *ngIf="!(baseReais > 0)">A troca entra na conta quando esta versão tiver custo em dólar.</p>
+      <p class="hint aviso" *ngIf="!(baseReais > 0)">A troca entra na conta quando esta versão tiver preço do fornecedor.</p>
       <div class="saidas" *ngIf="baseReais > 0 && clientePagaTabela != null">
         <article>
           <p>Pela tabela</p>
@@ -103,7 +103,7 @@
 
   <p class="hint" *ngIf="carregando">Carregando preços…</p>
 
-  <details class="percentual">
+  <details class="percentual" *ngIf="!embutido">
     <summary>Cálculo antigo, por percentual do aparelho bom</summary>
   <div class="layout">
     <section class="painel">

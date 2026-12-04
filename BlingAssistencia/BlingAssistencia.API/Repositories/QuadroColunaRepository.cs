@@ -39,6 +39,7 @@ public class QuadroColunaRepository : IQuadroColunaRepository
 
     private static readonly (string? Chave, string Nome, string Cor)[] PadraoOs =
     [
+        (null, "Backlog", "#475569"),
         (null, "Entrada", "#64748b"),
         (null, "Na bancada", "#2563eb"),
         (null, "Aguardando peça", "#b45309"),
@@ -95,6 +96,21 @@ public class QuadroColunaRepository : IQuadroColunaRepository
         };
 
         var alterou = false;
+        if (!lista.Any(x => NomeIgual(x.Nome, "Backlog")))
+        {
+            var entrada = lista.FindIndex(x => NomeIgual(x.Nome, "Entrada"));
+            var indice = entrada >= 0 ? entrada : 0;
+            var doc = new QuadroColunaData
+            {
+                Nome = "Backlog",
+                Cor = "#475569",
+                Ordem = indice,
+                Quadro = QuadroTipos.Os,
+            };
+            await _collection.InsertOneAsync(doc, cancellationToken: cancellationToken);
+            lista.Insert(indice, doc);
+            alterou = true;
+        }
         foreach (var item in faltando)
         {
             if (lista.Any(x => NomeIgual(x.Nome, item.Nome))) continue;

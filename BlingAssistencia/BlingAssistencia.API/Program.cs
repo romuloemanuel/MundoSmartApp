@@ -61,6 +61,14 @@ builder.Services.AddHttpClient("PaymobiFin", client =>
 });
 builder.Services.AddSingleton<IAssistenciaConfigRepository, AssistenciaConfigRepository>();
 builder.Services.AddSingleton<IPrecificacaoRepository, PrecificacaoRepository>();
+builder.Services.AddHttpClient("BancoCentral", client =>
+{
+    client.BaseAddress = new Uri("https://olinda.bcb.gov.br/");
+    client.Timeout = TimeSpan.FromSeconds(20);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("MundoSmart/1.0");
+});
+builder.Services.AddSingleton<ICotacaoDolarService, CotacaoDolarService>();
+builder.Services.AddHostedService<CotacaoDolarHostedService>();
 builder.Services.AddSingleton<IAssistenciaConfigService, AssistenciaConfigService>();
 builder.Services.AddSingleton<IBlingConfigRepository, BlingConfigRepository>();
 builder.Services.AddSingleton<IBlingEffectiveSettings, BlingEffectiveSettings>();

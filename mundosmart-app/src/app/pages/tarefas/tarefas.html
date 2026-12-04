@@ -3,16 +3,19 @@
     <div>
       <h2>Tarefas</h2>
       <p class="kanban-ajuda" *ngIf="quadro === 'tarefas' && appAuth.isAdmin()">
-        Tarefas dos colaboradores de {{ pessoaAtualNome }}. Marque uma tarefa como de ordem de serviço para os técnicos verem a fila uns dos outros. Segure o cartão e arraste para outra etapa.
+        Prioridade de {{ pessoaAtualNome }}. Em cada tarefa, escolha a ordem de execução. A lista é a fila dessa pessoa na etapa.
       </p>
       <p class="kanban-ajuda" *ngIf="quadro === 'tarefas' && !appAuth.isAdmin() && meuTecnico">
-        Tarefas comuns são só suas. As de ordem de serviço ficam visíveis para todos os técnicos.
+        Tarefas comuns são só suas. Escolha a ordem de execução em cada uma. As de ordem de serviço ficam visíveis para todos os técnicos.
       </p>
       <p class="kanban-ajuda" *ngIf="quadro === 'tarefas' && !appAuth.isAdmin() && !meuTecnico">
         Suas tarefas. Segure o cartão e arraste para outra etapa.
       </p>
-      <p class="kanban-ajuda" *ngIf="quadro === 'os'">
-        Fila da assistência{{ pessoaId ? ' de ' + pessoaAtualNome : '' }}. Arraste para a etapa. Na bancada, Aguardando peça e Aguardando aprovação atualizam o status da OS. Pronto mostra as concluídas do dia escolhido.
+      <p class="kanban-ajuda" *ngIf="quadro === 'os' && appAuth.isAdmin()">
+        O backlog fica antes da Entrada. Selecione a pessoa, puxe o cartão para a Entrada dela e arraste para definir a ordem. Só o administrador puxa; se a entrada da pessoa esvaziar, ela pode escolher uma OS sem dono.
+      </p>
+      <p class="kanban-ajuda" *ngIf="quadro === 'os' && !appAuth.isAdmin()">
+        Sua fila é a Entrada. Arraste para a etapa. Se a sua entrada esvaziar, você pode puxar uma OS sem dono do backlog. Na bancada, Aguardando peça e Aguardando aprovação atualizam o status da OS.
       </p>
       <p class="kanban-ajuda" *ngIf="!appAuth.isAdmin() && tecnicosProntos && !meuTecnico">
         Seu usuário não está vinculado a um técnico. Peça a um administrador para vincular em Usuários.
@@ -92,6 +95,7 @@
       class="coluna"
       *ngFor="let coluna of colunasVisiveis"
       [class.sobre]="colunaSobre === coluna.id"
+      [class.backlog]="quadro === 'os' && colunaEhBacklog(coluna)"
       (dragover)="permitirSoltar($event, coluna.id || '')"
       (drop)="soltar($event, coluna.id || '', null)"
     >
@@ -116,6 +120,7 @@
         </button>
         <button type="button" class="btn-mais" *ngIf="quadro === 'tarefas'" (click)="abrirNova(coluna.id)" [disabled]="!podeCriarTarefa" title="Nova tarefa nesta etapa">+</button>
       </header>
+      <p class="coluna-nota" *ngIf="quadro === 'os' && colunaEhBacklog(coluna)">{{ textoBacklog() }}</p>
       <div class="coluna-cards">
         <article
           class="card"
@@ -124,7 +129,8 @@
           [class.emergencia]="cartao.tarefa?.prioridade === 'emergencia'"
           [class.critico]="cartao.tarefa?.prioridade === 'critico'"
           [class.atrasada]="cartao.tarefa && atrasada(cartao.tarefa)"
-          [attr.draggable]="cartao.os && osConcluida(cartao.os.situacao) ? 'false' : 'true'"
+          [class.sem-arraste]="!podeArrastar(cartao)"
+          [attr.draggable]="podeArrastar(cartao) ? 'true' : 'false'"
           (dragstart)="aoArrastar($event, cartao)"
           (dragend)="limparArraste()"
           (dragover)="permitirSoltar($event, coluna.id || '')"
@@ -141,6 +147,18 @@
 
           <ng-container *ngIf="cartao.tarefa as tarefa">
             <p class="card-desc" *ngIf="tarefa.descricao">{{ tarefa.descricao }}</p>
+            <label class="ordem-exec" *ngIf="podeOrdenarTarefa(tarefa)" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation()">
+              <span>Ordem</span>
+              <select
+                draggable="false"
+                [ngModel]="ordemExecucao(tarefa)"
+                (ngModelChange)="definirOrdemExecucao(tarefa, $event)"
+                [name]="'ordem-' + tarefa.id"
+                aria-label="Ordem de execução"
+              >
+                <option *ngFor="let n of posicoesDaTarefa(tarefa)" [ngValue]="n">{{ n }}</option>
+              </select>
+            </label>
             <div class="card-meta">
               <span class="prioridade" [attr.data-prioridade]="tarefa.prioridade">{{ rotuloPrioridade(tarefa.prioridade) }}</span>
               <span class="prazo" *ngIf="tarefa.prazo" [class.vencido]="atrasada(tarefa)">{{ formatarPrazo(tarefa.prazo) }}</span>
