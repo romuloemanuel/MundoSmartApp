@@ -161,6 +161,10 @@ export interface ReposicaoSemanalItem {
   /** Unidades que faltam para atingir o limiar de estoque normal. */
   faltaParaMinimo?: number;
   sugestaoReposicao: number;
+  /** Custo unitário da compra mais recente dessa peça. */
+  ultimoCustoPago?: number;
+  /** Data da compra que originou ultimoCustoPago. */
+  ultimoCustoPagoEm?: string;
 }
 
 export interface ReposicaoResumoModelo {

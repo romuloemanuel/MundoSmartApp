@@ -16,6 +16,11 @@ function esc(valor?: string | number | null): string {
     .replace(/"/g, '&quot;');
 }
 
+function fmtMoeda(valor?: number | null): string {
+  if (valor == null || valor <= 0) return '—';
+  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
 function fmtData(valor?: string | null): string {
   if (!valor) return '—';
   const d = new Date(valor);
@@ -97,6 +102,7 @@ export function montarHtmlReposicaoPdf(
           <th class="num">Qtd utilizada</th>
           <th class="num">Disponível</th>
           <th class="num">${esc(rotuloQuantidade)}</th>
+          <th class="num">Valor pago por unidade</th>
         </tr>
       </thead>
       <tbody>
@@ -115,6 +121,7 @@ export function montarHtmlReposicaoPdf(
               </span>
             </td>
             <td class="num">${esc(r.sugestaoReposicao ?? 0)}</td>
+            <td class="num">${esc(fmtMoeda(r.ultimoCustoPago))}${r.ultimoCustoPagoEm ? `<div class="sub">${esc(fmtData(r.ultimoCustoPagoEm))}</div>` : ''}</td>
           </tr>`;
         }).join('')}
       </tbody>
@@ -151,6 +158,7 @@ export function montarHtmlReposicaoPdf(
     }
     th { background: #f1f5f9; font-weight: 600; }
     td.num, th.num { text-align: right; white-space: nowrap; }
+    .sub { display: block; margin-top: 2px; font-size: 10px; color: #64748b; font-weight: 400; }
     .nivel {
       display: inline-block;
       min-width: 1.75rem;
@@ -199,6 +207,53 @@ export function montarHtmlReposicaoPdf(
   </script>`}
 </body>
 </html>`;
+}
+
+function csvCelula(valor?: string | number | null): string {
+  const texto = valor == null ? '' : String(valor);
+  if (/[;"\r\n]/.test(texto)) return `"${texto.replace(/"/g, '""')}"`;
+  return texto;
+}
+
+function fmtNumeroCsv(valor?: number | null): string {
+  if (valor == null || valor <= 0) return '';
+  return valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Planilha das peças marcadas. Separador `;` para abrir no Excel em português. */
+export function montarCsvReposicao(
+  itens: ReposicaoSemanalItem[],
+  opts: {
+    rotuloQuantidade: string;
+    labelModelo?: (modeloNome?: string, modeloId?: string) => string;
+  },
+): string {
+  const labelModelo = opts.labelModelo ?? ((nome?: string, id?: string) => nome || id || '');
+  const linhas = [
+    ['Peça', 'Marca', 'Modelo', 'Cor', 'Qtd utilizada', 'Disponível', opts.rotuloQuantidade, 'Valor pago por unidade', 'Data do último pago'],
+    ...itens.map(item => [
+      item.pecaNome || '',
+      item.marcaPeca || '',
+      labelModelo(item.modeloNome, item.modeloId),
+      item.cor?.trim() || '',
+      String(item.quantidadeSaida ?? 0),
+      String(item.estoqueAtual ?? 0),
+      String(item.sugestaoReposicao ?? 0),
+      fmtNumeroCsv(item.ultimoCustoPago),
+      item.ultimoCustoPagoEm ? fmtData(item.ultimoCustoPagoEm) : '',
+    ]),
+  ];
+  return linhas.map(cols => cols.map(csvCelula).join(';')).join('\r\n');
+}
+
+export function baixarCsvReposicao(nomeArquivo: string, csv: string): void {
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nomeArquivo.endsWith('.csv') ? nomeArquivo : `${nomeArquivo}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 export function abrirJanelaReposicaoPdf(html: string, titulo = 'Peças utilizadas — MundoSmart'): void {

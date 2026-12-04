@@ -63,7 +63,7 @@ import {
   inferirCategoriaPeca,
   labelPecaCatalogo,
 } from '../../config/peca-categoria.config';
-import { abrirJanelaReposicaoPdf, montarHtmlReposicaoPdf } from '../../utils/reposicao-pdf.util';
+import { abrirJanelaReposicaoPdf, baixarCsvReposicao, montarCsvReposicao, montarHtmlReposicaoPdf } from '../../utils/reposicao-pdf.util';
 import {
   abrirJanelaLoteDevolucaoGarantia,
   montarHtmlLoteDevolucaoGarantia,
@@ -450,6 +450,25 @@ interface EstoqueGrupoMarca {
     .estoque-painel button.btn-pedido:hover:not(:disabled) { background: #0d9488; }
     .estoque-painel button.btn-orcamento:disabled,
     .estoque-painel button.btn-pedido:disabled { opacity: 0.45; cursor: not-allowed; }
+    .reposicao-formato {
+      display: inline-flex;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .estoque-painel .reposicao-formato button {
+      border: none;
+      border-radius: 0;
+      background: #fff;
+      color: #475569;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .estoque-painel .reposicao-formato button + button { border-left: 1px solid #cbd5e1; }
+    .estoque-painel .reposicao-formato button.ativo { background: #1e293b; color: #fff; }
+    .estoque-painel .reposicao-formato button:hover:not(.ativo) { background: #f1f5f9; color: #0f172a; }
     .reposicao-check { width: 36px; text-align: center; }
     .historico-relatorios {
       margin-top: 28px;
@@ -644,6 +663,7 @@ export class EstoquePage implements OnInit {
   reposicaoFim = this.hojeInput();
   reposicaoModeloId = '';
   private reposicaoSelecionadas = new Set<string>();
+  formatoExportacaoReposicao: 'pdf' | 'csv' = 'pdf';
 
   // Novo pedido
   readonly limiteItensPedido = LIMITE_ITENS_PEDIDO_COMPRA;
@@ -1817,12 +1837,20 @@ export class EstoquePage implements OnInit {
     }
     const orcamento = tipo === 'orcamento';
     const titulo = orcamento ? 'Solicitação de orçamento' : 'Pedido de reposição';
+    const rotuloQuantidade = orcamento ? 'Qtd para orçar' : 'Qtd do pedido';
+    const labelModelo = (nome?: string, id?: string) => this.labelModeloMovimentacao(nome, id);
+    if (this.formatoExportacaoReposicao === 'csv') {
+      const csv = montarCsvReposicao(itens, { rotuloQuantidade, labelModelo });
+      const dia = (this.relatorio.fim || '').slice(0, 10) || 'reposicao';
+      baixarCsvReposicao(`${orcamento ? 'orcamento' : 'pedido'}-reposicao-${dia}.csv`, csv);
+      return;
+    }
     const html = montarHtmlReposicaoPdf(this.relatorio, {
       periodoLabel: this.labelPeriodoReposicaoAtual(),
-      labelModelo: (nome, id) => this.labelModeloMovimentacao(nome, id),
+      labelModelo,
       titulo,
       itens,
-      rotuloQuantidade: orcamento ? 'Qtd para orçar' : 'Qtd do pedido',
+      rotuloQuantidade,
       rodapeExtra: orcamento
         ? 'Lista para solicitar orçamento ao fornecedor. Ainda não é um pedido fechado.'
         : 'Lista para fazer o pedido de reposição.',

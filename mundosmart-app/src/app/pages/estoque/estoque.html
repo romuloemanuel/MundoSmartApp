@@ -877,10 +877,23 @@
       </p>
       <p class="campo-hint" style="margin-bottom:12px">
         Marque as pe&ccedil;as e exporte s&oacute; essas para solicitar or&ccedil;amento ou fazer o pedido.
-        A quantidade &eacute; a sugerida; se n&atilde;o houver sugest&atilde;o, entra a utilizada no per&iacute;odo.
+        Escolha PDF ou CSV. A quantidade &eacute; a sugerida; se n&atilde;o houver sugest&atilde;o, entra a utilizada no per&iacute;odo.
+        <strong>Valor pago por unidade</strong> &eacute; o pre&ccedil;o da &uacute;ltima compra daquela pe&ccedil;a.
       </p>
       <div class="reposicao-selecao" *ngIf="relatorio.itens.length > 0">
         <span>{{ qtdReposicaoSelecionada }} selecionada(s)</span>
+        <div class="reposicao-formato" role="group" aria-label="Formato da exportação">
+          <button
+            type="button"
+            [class.ativo]="formatoExportacaoReposicao === 'pdf'"
+            (click)="formatoExportacaoReposicao = 'pdf'"
+          >PDF</button>
+          <button
+            type="button"
+            [class.ativo]="formatoExportacaoReposicao === 'csv'"
+            (click)="formatoExportacaoReposicao = 'csv'"
+          >CSV</button>
+        </div>
         <button
           type="button"
           class="btn-orcamento"
@@ -921,6 +934,7 @@
             <th>Qtd utilizada</th>
             <th>Dispon&iacute;vel</th>
             <th>Sugerido pedir</th>
+            <th>Valor pago por unidade</th>
           </tr>
         </thead>
         <tbody>
@@ -953,6 +967,17 @@
               >
                 p/ estoque normal
               </span>
+            </td>
+            <td>
+              <ng-container *ngIf="(r.ultimoCustoPago ?? 0) > 0; else semUltimoPago">
+                {{ formatarMoeda(r.ultimoCustoPago) }}
+                <span
+                  *ngIf="r.ultimoCustoPagoEm"
+                  class="campo-hint"
+                  style="display:block;font-size:11px;margin-top:2px"
+                >{{ formatarData(r.ultimoCustoPagoEm) }}</span>
+              </ng-container>
+              <ng-template #semUltimoPago>—</ng-template>
             </td>
           </tr>
         </tbody>

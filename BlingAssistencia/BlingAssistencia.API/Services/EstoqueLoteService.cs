@@ -1151,6 +1151,8 @@ public class EstoqueLoteService : IEstoqueLoteService
             .ThenBy(x => x.Cor ?? "", StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+        await PreencherUltimoCustoPagoAsync(agrupado);
+
         foreach (var item in agrupado)
         {
             item.EstoqueAtual = await CalcularEstoqueDisponivelReposicaoAsync(item);
@@ -1195,6 +1197,65 @@ public class EstoqueLoteService : IEstoqueLoteService
             ResumoPorModelo = resumoPorModelo,
             TotalSaidas = saidas.Sum(s => s.Quantidade),
         };
+    }
+
+    /// <summary>
+    /// Último valor pago da peça: lote mais recente com custo, na mesma marca e cor quando existirem.
+    /// Estorno entra com custo zero e fica de fora.
+    /// </summary>
+    private async Task PreencherUltimoCustoPagoAsync(List<ReposicaoSemanalItem> itens)
+    {
+        var ids = itens
+            .Select(i => i.PecaId)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (ids.Count == 0) return;
+
+        var filtro = Builders<LoteEstoque>.Filter.In(x => x.PecaId, ids)
+            & Builders<LoteEstoque>.Filter.Gt(x => x.CustoUnitario, 0);
+        var lotes = await _lotes.Find(filtro).ToListAsync();
+
+        foreach (var item in itens)
+        {
+            var ultimo = UltimoLotePago(lotes, item);
+            if (ultimo is null) continue;
+            item.UltimoCustoPago = ultimo.CustoUnitario;
+            item.UltimoCustoPagoEm = ultimo.DataEntrada;
+        }
+    }
+
+    private static LoteEstoque? UltimoLotePago(List<LoteEstoque> lotes, ReposicaoSemanalItem item)
+    {
+        var daPeca = lotes
+            .Where(l => string.Equals(l.PecaId, item.PecaId, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (daPeca.Count == 0) return null;
+
+        var candidatos = daPeca.AsEnumerable();
+        var marca = (item.MarcaPeca ?? "").Trim();
+        if (marca.Length > 0)
+        {
+            var comMarca = daPeca
+                .Where(l => string.Equals((l.MarcaPeca ?? "").Trim(), marca, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (comMarca.Count > 0) candidatos = comMarca;
+        }
+
+        var cor = (item.Cor ?? "").Trim();
+        if (cor.Length > 0)
+        {
+            var lista = candidatos.ToList();
+            var comCor = lista
+                .Where(l => string.Equals((l.Cor ?? "").Trim(), cor, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (comCor.Count > 0) candidatos = comCor;
+        }
+
+        return candidatos
+            .OrderByDescending(l => l.DataEntrada)
+            .ThenByDescending(l => l.CriadoEm)
+            .FirstOrDefault();
     }
 
     /// <summary>

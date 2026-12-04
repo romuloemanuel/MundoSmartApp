@@ -285,6 +285,10 @@ public class ReposicaoSemanalItem
     /// <summary>Unidades que faltam para atingir o limiar de estoque normal (LimiteAmarelo).</summary>
     public int FaltaParaMinimo { get; set; }
     public int SugestaoReposicao { get; set; }
+    /// <summary>Custo unitário da compra mais recente dessa peça (lote com valor pago).</summary>
+    public decimal? UltimoCustoPago { get; set; }
+    /// <summary>Data da compra que originou <see cref="UltimoCustoPago"/>.</summary>
+    public DateTime? UltimoCustoPagoEm { get; set; }
 }
 
 public class ReposicaoResumoModelo
