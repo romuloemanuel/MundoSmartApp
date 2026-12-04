@@ -1,0 +1,85 @@
+<div class="custos">
+  <header>
+    <p class="eyebrow">Vendas de celulares</p>
+    <h1>Custos da compra</h1>
+    <p class="sub">
+      O que a loja pode pagar sai do dólar deste mês, menos a avaria da versão.
+      Atualize a cotação todo mês. Cada linha e cada versão tem o próprio custo.
+    </p>
+  </header>
+
+  <section class="cotacao" [class.atrasada]="!carregando && !cotacaoDesteMes">
+    <div>
+      <p class="kicker">Dólar de {{ mesExibido }}</p>
+      <p class="hint" *ngIf="cotacaoDesteMes">Esta cotação vale para o mês inteiro.</p>
+      <p class="hint aviso" *ngIf="!carregando && !cotacaoDesteMes">
+        A cotação deste mês ainda não foi atualizada. O colaborador continua vendo o mês anterior até você salvar.
+      </p>
+    </div>
+    <form (ngSubmit)="salvarCotacao()">
+      <label>
+        Reais por dólar
+        <input
+          name="cotacao"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="Ex.: 5,80"
+          [(ngModel)]="cotacaoTexto"
+        />
+      </label>
+      <button type="submit" [disabled]="salvandoCotacao">Salvar cotação</button>
+    </form>
+  </section>
+
+  <section class="tabela" *ngIf="linhasIphone.length">
+    <div class="linhas">
+      <button
+        type="button"
+        *ngFor="let linha of linhasIphone"
+        [class.ativa]="linha === linhaAtual"
+        (click)="linhaAtual = linha"
+      >{{ linha }}</button>
+    </div>
+    <div class="rolagem">
+      <table>
+        <thead>
+          <tr>
+            <th>Versão</th>
+            <th>Custo em dólar</th>
+            <th>Em reais</th>
+            <th *ngFor="let avaria of avariasPadrao">{{ avaria.nome }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let versao of versoesDaLinha">
+            <th>{{ nomeVersao(versao) }}</th>
+            <td>
+              <input
+                type="text"
+                inputmode="decimal"
+                [value]="valorDolar(versao.modeloId) || ''"
+                (change)="definirDolar(versao, $any($event.target).value)"
+              />
+            </td>
+            <td>
+              <strong *ngIf="reaisDaVersao(versao.modeloId) > 0">{{ dinheiro(reaisDaVersao(versao.modeloId)) }}</strong>
+              <span class="sem-valor" *ngIf="!(reaisDaVersao(versao.modeloId) > 0)">Sem valor</span>
+            </td>
+            <td *ngFor="let avaria of avariasPadrao">
+              <input
+                type="text"
+                inputmode="decimal"
+                [value]="valorAvaria(versao.modeloId, avaria.id) || ''"
+                (change)="definirAvaria(versao, avaria.id, $any($event.target).value)"
+              />
+              <em *ngIf="avaria.id === 'camera'">{{ avaria.aviso }}</em>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">Digite o valor e saia do campo para salvar a versão. A câmera avisa que precisa passar pela assistência.</p>
+  </section>
+
+  <p class="hint" *ngIf="carregando">Carregando custos…</p>
+</div>

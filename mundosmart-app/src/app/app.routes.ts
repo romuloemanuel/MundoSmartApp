@@ -193,6 +193,13 @@ export const routes: Routes = [
         title: 'Cadastro de preço',
       },
       {
+        path: 'vendas-celulares/custos',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./pages/vendas-celulares/custos/custos').then(m => m.CustosCompraPage),
+        title: 'Custos da compra',
+      },
+      {
         path: 'vendas-celulares/compra',
         loadComponent: () =>
           import('./pages/vendas-celulares/loja/loja').then(m => m.AparelhosLojaPage),

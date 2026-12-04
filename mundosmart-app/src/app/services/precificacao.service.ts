@@ -33,4 +33,8 @@ export class PrecificacaoService {
   excluirDepreciacao(modeloId: string): Observable<PrecificacaoCadastro> {
     return this.http.delete<PrecificacaoCadastro>(`${this.api}/depreciacao`, { params: { id: modeloId } });
   }
+
+  salvarCotacao(valor: number): Observable<PrecificacaoCadastro> {
+    return this.http.put<PrecificacaoCadastro>(`${this.api}/cotacao`, { valor });
+  }
 }

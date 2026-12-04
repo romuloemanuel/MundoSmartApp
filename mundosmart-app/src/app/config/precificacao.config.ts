@@ -41,23 +41,62 @@ export interface RegrasPrecificacao {
   itens: CaracteristicaPreco[];
 }
 
+export interface AvariaPreco {
+  id: string;
+  nome: string;
+  valor: number;
+  aviso: string;
+}
+
 export interface DepreciacaoModelo extends RegrasPrecificacao {
   id: string;
   marcaId: string;
   marca: string;
   modeloId: string;
   modelo: string;
+  valorDolar: number;
+  avarias: AvariaPreco[];
+}
+
+export interface CotacaoDolar {
+  valor: number;
+  competencia: string;
+}
+
+export interface IphoneVersao {
+  linha: string;
+  linhaOrdem: number;
+  versao: string;
+  versaoOrdem: number;
 }
 
 export interface PrecificacaoCadastro extends RegrasPrecificacao {
   precos: PrecoModelo[];
   depreciacoes: DepreciacaoModelo[];
+  cotacao: CotacaoDolar;
+}
+
+export interface VersaoCatalogo {
+  modeloId: string;
+  nome: string;
+  marcaId: string;
+  marca: string;
+  rotulo: string;
+  linha: string;
+  linhaOrdem: number;
+  versaoOrdem: number;
 }
 
 export const FAIXAS_PRECIFICACAO: { id: FaixaDesvalorizacao; titulo: string }[] = [
   { id: 'pouco', titulo: 'Tira um pouco' },
   { id: 'mais', titulo: 'Tira mais' },
   { id: 'mais-ainda', titulo: 'Tira mais ainda' },
+];
+
+export const AVARIAS_PADRAO: AvariaPreco[] = [
+  { id: 'bateria', nome: 'Trocar bateria', valor: 0, aviso: '' },
+  { id: 'camera', nome: 'Câmera com problema', valor: 0, aviso: 'Precisa passar pela assistência' },
+  { id: 'tela', nome: 'Tela', valor: 0, aviso: '' },
 ];
 
 const ITENS_PADRAO: CaracteristicaPreco[] = [
@@ -106,6 +145,10 @@ export function normalizarCadastro(doc: Partial<PrecificacaoCadastro> | null | u
       configuracao: preco.configuracao,
       valorBom: Number(preco.valorBom) || 0,
     })),
+    cotacao: {
+      valor: limitar(Number(doc?.cotacao?.valor) || 0, 100),
+      competencia: /^\d{4}-\d{2}$/.test(doc?.cotacao?.competencia ?? '') ? doc!.cotacao!.competencia : '',
+    },
     depreciacoes: (doc?.depreciacoes ?? [])
       .filter(item => !!item.modeloId?.trim())
       .map(item => ({
@@ -116,6 +159,8 @@ export function normalizarCadastro(doc: Partial<PrecificacaoCadastro> | null | u
         modelo: item.modelo ?? '',
         percentualPorPonto: limitar(Number(item.percentualPorPonto ?? base.percentualPorPonto), 5),
         adicionalNaoOriginal: limitar(Number(item.adicionalNaoOriginal ?? base.adicionalNaoOriginal), 80),
+        valorDolar: limitar(Number(item.valorDolar) || 0, 100_000),
+        avarias: mesclarAvarias(item.avarias),
         itens: base.itens.map(padrao => {
           const salvo = (item.itens ?? []).find(entrada => entrada.id === padrao.id);
           const faixa = faixaDe(salvo?.faixa ?? padrao.faixa);
@@ -127,6 +172,103 @@ export function normalizarCadastro(doc: Partial<PrecificacaoCadastro> | null | u
         }),
       })),
   };
+}
+
+export function mesclarAvarias(salvas?: AvariaPreco[] | null): AvariaPreco[] {
+  return AVARIAS_PADRAO.map(padrao => {
+    const salvo = salvas?.find(item => item.id === padrao.id);
+    if (!salvo) return { ...padrao };
+    return {
+      ...padrao,
+      valor: limitar(Number(salvo.valor) || 0, 100_000),
+      aviso: (salvo.aviso ?? '').trim().slice(0, 160),
+    };
+  });
+}
+
+export function classificarIphone(nome: string): IphoneVersao | null {
+  const limpo = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const match = limpo.match(/^(?:iphone\s+)?(se(?:\s*\(?\d{4}\)?)?|xr|xs max|xs|x|\d{1,2}e?)(?:\s+(mini|plus|pro max|pro|air))?(?:\s|$)/);
+  if (!match) return null;
+  let bruto = match[1];
+  let versaoBruta = match[2] || 'comum';
+  if (/^\d{1,2}e$/.test(bruto)) {
+    versaoBruta = 'e';
+    bruto = bruto.slice(0, -1);
+  }
+  const classico: Record<string, [string, number]> = {
+    x: ['X', 3000],
+    xr: ['XR', 3001],
+    xs: ['XS', 3002],
+    'xs max': ['XS Max', 3003],
+  };
+  let linha = classico[bruto]?.[0] ?? bruto.toUpperCase();
+  let linhaOrdem = classico[bruto]?.[1] ?? 3000;
+  if (/^\d+$/.test(bruto)) {
+    linha = bruto;
+    linhaOrdem = 1000 - Number(bruto);
+  } else if (bruto.startsWith('se')) {
+    const ano = bruto.match(/\d{4}/)?.[0];
+    linha = ano ? `SE ${ano}` : 'SE';
+    linhaOrdem = 4000 - Number(ano || 0);
+  }
+  const versao = versaoBruta === 'comum'
+    ? linha
+    : versaoBruta === 'e' ? `${linha}e`
+    : versaoBruta === 'pro max' ? 'Pro Max'
+    : versaoBruta === 'pro' ? 'Pro'
+    : versaoBruta === 'mini' ? 'mini'
+    : versaoBruta === 'air' ? 'Air'
+    : 'Plus';
+  const versaoOrdem = versaoBruta === 'comum' ? 0
+    : versaoBruta === 'e' ? 1
+    : versaoBruta === 'mini' ? 2
+    : versaoBruta === 'air' ? 3
+    : versaoBruta === 'plus' ? 4
+    : versaoBruta === 'pro' ? 5
+    : 6;
+  return { linha, linhaOrdem, versao, versaoOrdem };
+}
+
+export function agruparIphones(
+  modelos: { id?: string; nome: string; marcaId?: string; marcaNome?: string }[],
+  marcaId: string,
+  marca = 'iPhone',
+): VersaoCatalogo[] {
+  const porVersao = new Map<string, VersaoCatalogo>();
+  for (const item of modelos) {
+    const classe = classificarIphone(item.nome);
+    if (!classe || !item.id) continue;
+    const candidato: VersaoCatalogo = {
+      modeloId: item.id,
+      nome: item.nome,
+      marcaId: item.marcaId || marcaId,
+      marca: item.marcaNome || marca,
+      rotulo: classe.versao,
+      linha: classe.linha,
+      linhaOrdem: classe.linhaOrdem,
+      versaoOrdem: classe.versaoOrdem,
+    };
+    const chave = `${classe.linha}|${classe.versao}`;
+    const atual = porVersao.get(chave);
+    if (!atual || item.nome.length < atual.nome.length) porVersao.set(chave, candidato);
+  }
+  return [...porVersao.values()];
+}
+
+export function nomeDaVersao(versao: Pick<VersaoCatalogo, 'linha' | 'rotulo'>): string {
+  return versao.rotulo === versao.linha ? `iPhone ${versao.linha}` : `iPhone ${versao.linha} ${versao.rotulo}`;
+}
+
+export function competenciaBrasil(data = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(data).slice(0, 7);
+}
+
+export function nomeDoMes(competencia: string): string {
+  const [ano, mes] = competencia.split('-').map(Number);
+  if (!ano || !mes) return '';
+  const nome = new Date(Date.UTC(ano, mes - 1, 1)).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return nome.charAt(0).toUpperCase() + nome.slice(1);
 }
 
 export function depreciacaoDoModelo(

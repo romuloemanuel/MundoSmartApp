@@ -25,8 +25,22 @@ public class PrecificacaoData
     [BsonElement("precos")]
     public List<PrecificacaoPrecoData> Precos { get; set; } = [];
 
+    /// <summary>Quantos reais vale um dólar no mês da competência.</summary>
+    [BsonElement("cotacao")]
+    public PrecificacaoCotacaoData Cotacao { get; set; } = new();
+
     [BsonElement("atualizadoEm")]
     public DateTime AtualizadoEm { get; set; } = DateTime.UtcNow;
+}
+
+public class PrecificacaoCotacaoData
+{
+    [BsonElement("valor")]
+    public decimal Valor { get; set; }
+
+    /// <summary>Mês da cotação, no formato aaaa-mm.</summary>
+    [BsonElement("competencia")]
+    public string Competencia { get; set; } = string.Empty;
 }
 
 public class PrecificacaoItemData
@@ -96,6 +110,29 @@ public class PrecificacaoDepreciacaoData
 
     [BsonElement("itens")]
     public List<PrecificacaoItemData> Itens { get; set; } = PrecificacaoPadrao.Itens();
+
+    /// <summary>Quanto a loja paga, em dólar, por esta versão em bom estado.</summary>
+    [BsonElement("valorDolar")]
+    public decimal ValorDolar { get; set; }
+
+    /// <summary>Quanto tirar, em reais, por avaria desta versão.</summary>
+    [BsonElement("avarias")]
+    public List<PrecificacaoAvariaData> Avarias { get; set; } = PrecificacaoPadrao.Avarias();
+}
+
+public class PrecificacaoAvariaData
+{
+    [BsonElement("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [BsonElement("nome")]
+    public string Nome { get; set; } = string.Empty;
+
+    [BsonElement("valor")]
+    public decimal Valor { get; set; }
+
+    [BsonElement("aviso")]
+    public string Aviso { get; set; } = string.Empty;
 }
 
 public class PrecificacaoRegrasPedido
@@ -111,6 +148,13 @@ public class PrecificacaoDepreciacaoPedido : PrecificacaoRegrasPedido
     public string Marca { get; set; } = string.Empty;
     public string ModeloId { get; set; } = string.Empty;
     public string Modelo { get; set; } = string.Empty;
+    public decimal ValorDolar { get; set; }
+    public List<PrecificacaoAvariaData> Avarias { get; set; } = [];
+}
+
+public class PrecificacaoCotacaoPedido
+{
+    public decimal Valor { get; set; }
 }
 
 public static class PrecificacaoPadrao
@@ -119,6 +163,33 @@ public static class PrecificacaoPadrao
     [
         "16 GB", "32 GB", "64 GB", "128 GB", "256 GB", "512 GB", "1 TB", "2 TB",
     ];
+
+    public static List<PrecificacaoAvariaData> Avarias() =>
+    [
+        new() { Id = "bateria", Nome = "Trocar bateria" },
+        new() { Id = "camera", Nome = "Câmera com problema", Aviso = "Precisa passar pela assistência" },
+        new() { Id = "tela", Nome = "Tela" },
+    ];
+
+    public static List<PrecificacaoAvariaData> MesclarAvarias(IEnumerable<PrecificacaoAvariaData>? recebidos)
+    {
+        var lista = recebidos?.ToList();
+        return Avarias().Select(padrao =>
+        {
+            var salvo = lista?.FirstOrDefault(item => item.Id == padrao.Id);
+            var aviso = salvo == null
+                ? padrao.Aviso
+                : (salvo.Aviso ?? string.Empty).Trim();
+            if (aviso.Length > 160) aviso = aviso[..160];
+            return new PrecificacaoAvariaData
+            {
+                Id = padrao.Id,
+                Nome = padrao.Nome,
+                Valor = Limitar(salvo?.Valor ?? 0m, 100_000m),
+                Aviso = aviso,
+            };
+        }).ToList();
+    }
 
     public static List<PrecificacaoItemData> Itens() =>
     [

@@ -61,6 +61,8 @@ public class PrecificacaoController : ControllerBase
             PercentualPorPonto = PrecificacaoPadrao.Limitar(pedido.PercentualPorPonto, 5m),
             AdicionalNaoOriginal = PrecificacaoPadrao.Limitar(pedido.AdicionalNaoOriginal, 80m),
             Itens = PrecificacaoPadrao.Mesclar(pedido.Itens),
+            ValorDolar = PrecificacaoPadrao.Limitar(pedido.ValorDolar, 100_000m),
+            Avarias = PrecificacaoPadrao.MesclarAvarias(pedido.Avarias),
         };
 
         return Ok(await _precificacao.SalvarDepreciacaoAsync(depreciacao, cancellationToken));
@@ -111,6 +113,21 @@ public class PrecificacaoController : ControllerBase
             return BadRequest(new { erro = "O modelo informado não é válido." });
 
         return Ok(await _precificacao.SalvarPrecoAsync(pedido, cancellationToken));
+    }
+
+    [Authorize(Roles = AppRoles.AdminOuRoot)]
+    [HttpPut("cotacao")]
+    public async Task<IActionResult> SalvarCotacao(
+        [FromBody] PrecificacaoCotacaoPedido? pedido,
+        CancellationToken cancellationToken)
+    {
+        if (pedido == null || pedido.Valor <= 0)
+            return BadRequest(new { erro = "Informe quantos reais vale um dólar." });
+
+        if (pedido.Valor > 100m)
+            return BadRequest(new { erro = "A cotação informada é alta demais." });
+
+        return Ok(await _precificacao.SalvarCotacaoAsync(pedido.Valor, cancellationToken));
     }
 
     [Authorize(Roles = AppRoles.AdminOuRoot)]

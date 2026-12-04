@@ -1,0 +1,114 @@
+:host { display: block; }
+
+.custos { max-width: 1100px; }
+
+.eyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #2563eb;
+}
+
+h1 { margin: 4px 0 6px; font-size: 22px; }
+
+.sub, .hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.aviso { color: #9a3412; font-weight: 700; }
+
+.cotacao, .tabela {
+  margin-top: 16px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.cotacao {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: end;
+}
+
+.cotacao.atrasada { border-color: #fdba74; background: #fff7ed; }
+
+.kicker {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+}
+
+.cotacao form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.cotacao label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.cotacao input, table input {
+  width: 120px;
+  text-align: right;
+}
+
+.cotacao button, .linhas button {
+  border: 1px solid #dbe3ee;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.cotacao button {
+  background: #0f172a;
+  color: #fff;
+  border-color: #0f172a;
+}
+
+.linhas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.linhas button.ativa { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+.rolagem { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #f1f5f9;
+  text-align: right;
+  vertical-align: top;
+}
+th:first-child, td:first-child { text-align: left; }
+thead th {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+}
+tbody th { font-weight: 700; }
+td em {
+  display: block;
+  margin-top: 4px;
+  color: #9a3412;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  text-align: left;
+}
+.sem-valor { color: #94a3b8; font-size: 12px; }
+.tabela > .hint { margin-top: 12px; }

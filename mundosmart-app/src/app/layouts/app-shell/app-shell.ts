@@ -81,8 +81,28 @@ const SIDEBAR_AUTO_FECHAR_ATE = 1400;
             </button>
             <div class="nav-submenu" *ngIf="submenuCelularesAberto">
               <a routerLink="/vendas-celulares/estoque" routerLinkActive="active" (click)="aoClicarItemCelulares()">Estoque</a>
-              <a routerLink="/vendas-celulares/precificar" routerLinkActive="active" (click)="aoClicarItemCelulares()">Precificar</a>
-              <a *ngIf="appAuth.isAdmin()" routerLink="/vendas-celulares/precos" routerLinkActive="active" (click)="aoClicarItemCelulares()">Preços</a>
+              <div
+                class="nav-grupo"
+                [class.aberto]="submenuPrecificacaoAberto"
+                [class.ativo]="rotaPrecificacaoAtiva"
+                (click)="$event.stopPropagation()"
+              >
+                <button
+                  type="button"
+                  class="nav-grupo-btn"
+                  [class.active]="rotaPrecificacaoAtiva"
+                  [attr.aria-expanded]="submenuPrecificacaoAberto"
+                  (click)="alternarSubmenuPrecificacao($event)"
+                >
+                  Precificação
+                  <span class="nav-grupo-seta" aria-hidden="true"></span>
+                </button>
+                <div class="nav-submenu" *ngIf="submenuPrecificacaoAberto">
+                  <a routerLink="/vendas-celulares/precificar" routerLinkActive="active" (click)="aoClicarItemCelulares()">Precificar</a>
+                  <a *ngIf="appAuth.isAdmin()" routerLink="/vendas-celulares/custos" routerLinkActive="active" (click)="aoClicarItemCelulares()">Custos</a>
+                  <a *ngIf="appAuth.isAdmin()" routerLink="/vendas-celulares/precos" routerLinkActive="active" (click)="aoClicarItemCelulares()">Preços</a>
+                </div>
+              </div>
               <a routerLink="/vendas-celulares/compra" routerLinkActive="active" (click)="aoClicarItemCelulares()">Compra</a>
               <a routerLink="/vendas-celulares/venda" routerLinkActive="active" (click)="aoClicarItemCelulares()">Venda</a>
               <a routerLink="/vendas-celulares/troca" routerLinkActive="active" (click)="aoClicarItemCelulares()">Troca</a>
@@ -212,6 +232,7 @@ const SIDEBAR_AUTO_FECHAR_ATE = 1400;
 export class AppShell implements OnInit {
   menuAberto = true;
   submenuCelularesAberto = false;
+  submenuPrecificacaoAberto = false;
   submenuComissoesAberto = false;
   readonly matchOsLista = {
     paths: 'subset' as const,
@@ -232,6 +253,13 @@ export class AppShell implements OnInit {
     return u === '/paymobi' || u.startsWith('/paymobi/') || u.startsWith('/vendas-celulares');
   }
 
+  get rotaPrecificacaoAtiva(): boolean {
+    const u = this.router.url.split('?')[0];
+    return u.startsWith('/vendas-celulares/precificar')
+      || u.startsWith('/vendas-celulares/custos')
+      || u.startsWith('/vendas-celulares/precos');
+  }
+
   get rotaComissoesAtiva(): boolean {
     const u = this.router.url.split('?')[0];
     return u === '/comissoes' || u.startsWith('/comissoes/');
@@ -242,6 +270,13 @@ export class AppShell implements OnInit {
     ev.stopPropagation();
     this.submenuCelularesAberto = !this.submenuCelularesAberto;
     if (this.submenuCelularesAberto) this.submenuComissoesAberto = false;
+  }
+
+  alternarSubmenuPrecificacao(ev: Event): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+    this.submenuPrecificacaoAberto = !this.submenuPrecificacaoAberto;
+    this.submenuCelularesAberto = true;
   }
 
   alternarSubmenuComissoes(ev: Event): void {
@@ -262,12 +297,17 @@ export class AppShell implements OnInit {
   @HostListener('document:click')
   fecharSubmenusFora(): void {
     this.submenuCelularesAberto = false;
+    this.submenuPrecificacaoAberto = false;
     this.submenuComissoesAberto = false;
   }
 
   ngOnInit(): void {
     this.menuAberto = this.lerPreferenciaInicial();
     this.submenuComissoesAberto = this.rotaComissoesAtiva;
+    if (this.rotaPrecificacaoAtiva) {
+      this.submenuCelularesAberto = true;
+      this.submenuPrecificacaoAberto = true;
+    }
     this.categoriasPeca.listar().subscribe();
   }
 

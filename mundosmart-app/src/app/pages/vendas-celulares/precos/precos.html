@@ -160,6 +160,25 @@
       </label>
     </div>
     <p class="hint">{{ exemploDepreciacao }}</p>
+    <h3>Quanto tirar em reais</h3>
+    <p class="hint">Valor fixo desta versão. A câmera pode levar um aviso para o colaborador, além do desconto.</p>
+    <div class="grade-ajuste">
+      <label *ngFor="let avaria of depAvarias">
+        {{ avaria.nome }}
+        <input
+          type="number"
+          min="0"
+          max="100000"
+          step="10"
+          [(ngModel)]="avaria.valor"
+          [name]="'avaria-' + avaria.id"
+        />
+      </label>
+    </div>
+    <label class="aviso-avaria" *ngFor="let avaria of depAvarias">
+      Aviso de {{ avaria.nome }}
+      <input [(ngModel)]="avaria.aviso" [name]="'aviso-' + avaria.id" placeholder="Opcional. Ex.: Precisa passar pela assistência" />
+    </label>
     <button type="button" (click)="salvarDepreciacao()" [disabled]="salvando">Salvar depreciação deste modelo</button>
   </section>
 

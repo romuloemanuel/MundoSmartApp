@@ -1,15 +1,110 @@
 <div class="precificar">
   <header>
-    <p class="eyebrow">Vendas de celulares</p>
-    <h1>Precificar aparelho</h1>
-    <p class="sub">
-      Escolha o modelo e informe a bateria e os defeitos.
-      O preço de um aparelho bom já está cadastrado. Aqui você só analisa a venda e o máximo para pagar.
-    </p>
+    <h1>Precificar</h1>
+    <a *ngIf="appAuth.isAdmin()" routerLink="/vendas-celulares/custos">Cadastrar custos</a>
   </header>
+
+  <p class="faixa-mes" *ngIf="!carregando && !cotacaoVigente">
+    A cotação deste mês ainda não foi atualizada.
+    <a *ngIf="appAuth.isAdmin()" routerLink="/vendas-celulares/custos">Cadastrar o dólar</a>
+  </p>
+
+  <section class="folha" *ngIf="linhasIphone.length">
+    <div class="form-group linha">
+      <label for="linhaPrecificar">Linha</label>
+      <select id="linhaPrecificar" [ngModel]="linhaAtual" (ngModelChange)="escolherLinha($event)" name="linhaPrecificar">
+        <option *ngFor="let linha of linhasIphone" [ngValue]="linha">iPhone {{ linha }}</option>
+      </select>
+    </div>
+
+    <div class="versoes-linha" *ngIf="versoesDaLinha.length > 1" role="group" aria-label="Versão">
+      <button
+        type="button"
+        *ngFor="let versao of versoesDaLinha"
+        [class.ativa]="versao.modeloId === versaoAtual?.modeloId"
+        [attr.aria-pressed]="versao.modeloId === versaoAtual?.modeloId"
+        (click)="escolherVersao(versao.modeloId)"
+      >{{ versao.rotulo }}</button>
+    </div>
+
+    <div class="recibo" *ngIf="versaoAtual as versao">
+      <div class="origem">
+        <span>Aparelho bom</span>
+        <div *ngIf="baseReais > 0">
+          <strong>{{ dinheiro(baseReais) }}</strong>
+          <small>US$ {{ dolar(valorDolar(versao.modeloId)) }} × {{ dinheiro(cotacao.valor) }}</small>
+        </div>
+        <strong class="falta" *ngIf="!(baseReais > 0)">Sem custo em dólar</strong>
+      </div>
+
+      <ul class="avarias">
+        <li *ngFor="let avaria of avariasPadrao">
+          <button
+            type="button"
+            [class.marcada]="avariasMarcadas.has(avaria.id)"
+            [attr.aria-pressed]="avariasMarcadas.has(avaria.id)"
+            (click)="alternarAvaria(avaria.id)"
+          >
+            <span class="caixa" aria-hidden="true"></span>
+            <span class="texto">
+              <strong>{{ avaria.nome }}</strong>
+              <small *ngIf="avaria.id === 'camera' && avisoAvaria(versao.modeloId, avaria.id) as aviso">{{ aviso }}</small>
+            </span>
+            <span class="desconto" *ngIf="valorAvaria(versao.modeloId, avaria.id) > 0">− {{ dinheiro(valorAvaria(versao.modeloId, avaria.id)) }}</span>
+            <span class="desconto sem" *ngIf="!(valorAvaria(versao.modeloId, avaria.id) > 0)">Sem valor</span>
+          </button>
+        </li>
+      </ul>
+
+      <div class="fecho" *ngIf="baseReais > 0">
+        <span>Pode pagar</span>
+        <strong>{{ dinheiro(podePagar) }}</strong>
+      </div>
+      <a class="registrar" *ngIf="podePagar > 0" routerLink="/vendas-celulares/compra" [queryParams]="paramsCompra(false)">Registrar compra</a>
+    </div>
+  </section>
+
+  <details class="troca" *ngIf="linhasIphone.length">
+    <summary>Trocar por um aparelho da loja</summary>
+    <div class="form-group">
+      <label for="buscaDesejado">Aparelho que o cliente quer</label>
+      <input id="buscaDesejado" [(ngModel)]="buscaDesejado" name="buscaDesejado" placeholder="Modelo, cor ou código" autocomplete="off" />
+    </div>
+    <ul class="achados" *ngIf="buscaDesejado.trim()">
+      <li *ngFor="let item of aparelhosFiltrados">
+        <button type="button" (click)="escolherDesejado(item)">
+          <strong>{{ item.marca }} {{ item.modelo }}</strong>
+          <small>{{ item.configuracao }} · {{ item.cor }} · {{ item.codigo }}</small>
+        </button>
+      </li>
+      <li class="vazio" *ngIf="!aparelhosFiltrados.length">Nenhum aparelho à venda com esse nome.</li>
+    </ul>
+
+    <ng-container *ngIf="desejado as item">
+      <p class="escolhido">{{ item.marca }} {{ item.modelo }} · {{ item.configuracao }} · {{ item.cor }} · {{ dinheiro(item.valorVenda || 0) }}</p>
+      <p class="hint aviso" *ngIf="!(baseReais > 0)">A troca entra na conta quando esta versão tiver custo em dólar.</p>
+      <div class="saidas" *ngIf="baseReais > 0 && clientePagaTabela != null">
+        <article>
+          <p>Pela tabela</p>
+          <strong>{{ clientePagaTabela >= 0 ? 'Cliente paga' : 'Cliente recebe' }} {{ dinheiro(clientePagaTabela >= 0 ? clientePagaTabela : -clientePagaTabela) }}</strong>
+          <span>Pode pagar {{ dinheiro(podePagar) }} neste usado</span>
+          <a *ngIf="podePagar > 0" routerLink="/vendas-celulares/troca" [queryParams]="paramsTroca(false)">Abrir a troca</a>
+        </article>
+        <article *ngIf="margemDesejado != null && clientePagaComMargem != null">
+          <p>Com a margem deste aparelho</p>
+          <strong>{{ clientePagaComMargem >= 0 ? 'Cliente paga' : 'Cliente recebe' }} {{ dinheiro(clientePagaComMargem >= 0 ? clientePagaComMargem : -clientePagaComMargem) }}</strong>
+          <span>Pode pagar {{ dinheiro(podePagarComMargem) }} neste usado · folga {{ dinheiro(folgaDesejado || 0) }}</span>
+          <a *ngIf="podePagarComMargem > 0" routerLink="/vendas-celulares/troca" [queryParams]="paramsTroca(true)">Abrir a troca</a>
+        </article>
+      </div>
+      <p class="hint aviso" *ngIf="baseReais > 0 && margemDesejado == null">Este aparelho ainda não tem o valor pago pela loja, então a margem não entra na conta.</p>
+    </ng-container>
+  </details>
 
   <p class="hint" *ngIf="carregando">Carregando preços…</p>
 
+  <details class="percentual">
+    <summary>Cálculo antigo, por percentual do aparelho bom</summary>
   <div class="layout">
     <section class="painel">
       <div class="form-row">
@@ -115,4 +210,5 @@
       </aside>
     </ng-template>
   </div>
+  </details>
 </div>

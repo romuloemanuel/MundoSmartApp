@@ -10,12 +10,14 @@ import { MODELO_LIMITE_LISTA } from '../../../config/aparelhos.config';
 import { AutocompleteCriavel, AutocompleteItem } from '../../../components/autocomplete-criavel/autocomplete-criavel';
 import { avisarErroUsuario, avisarSucessoUsuario } from '../../../services/user-feedback.service';
 import {
+  AvariaPreco,
   DepreciacaoModelo,
   PrecoModelo,
   RegrasPrecificacao,
   chavePreco,
   clonarRegras,
   depreciacaoDoModelo,
+  mesclarAvarias,
   normalizarCadastro,
   numeroDe,
   regrasPadrao,
@@ -45,6 +47,7 @@ export class PrecosAparelhoPage implements OnInit {
   depModeloKey = 0;
   depModelos: ModeloAparelho[] = [];
   depRascunho: RegrasPrecificacao = regrasPadrao();
+  depAvarias: AvariaPreco[] = mesclarAvarias();
   depreciacoes: DepreciacaoModelo[] = [];
   carregando = true;
   salvando = false;
@@ -157,6 +160,7 @@ export class PrecosAparelhoPage implements OnInit {
     this.depModelos = [];
     this.depModeloKey += 1;
     this.depRascunho = clonarRegras(this.rascunho);
+    this.depAvarias = mesclarAvarias();
     if (!id) return;
     this.carregarModelosDep(id);
   }
@@ -240,6 +244,12 @@ export class PrecosAparelhoPage implements OnInit {
         ...item,
         percentual: Number(item.percentual) || 0,
       })),
+      valorDolar: depreciacaoDoModelo(this.depreciacoes, this.depModelo.id)?.valorDolar ?? 0,
+      avarias: this.depAvarias.map(item => ({
+        ...item,
+        valor: Number(item.valor) || 0,
+        aviso: (item.aviso || '').trim(),
+      })),
     }).subscribe({
       next: doc => {
         this.aplicar(doc);
@@ -273,6 +283,7 @@ export class PrecosAparelhoPage implements OnInit {
     };
     this.depModeloKey += 1;
     this.depRascunho = clonarRegras(item);
+    this.depAvarias = mesclarAvarias(item.avarias);
     if (this.depMarcaId) this.carregarModelosDep(this.depMarcaId);
   }
 
@@ -334,6 +345,7 @@ export class PrecosAparelhoPage implements OnInit {
   private preencherDepreciacao(): void {
     const propria = this.depreciacaoAtual;
     this.depRascunho = clonarRegras(propria ?? this.rascunho);
+    this.depAvarias = mesclarAvarias(propria?.avarias);
   }
 
   private exemploDe(regras: RegrasPrecificacao): string {

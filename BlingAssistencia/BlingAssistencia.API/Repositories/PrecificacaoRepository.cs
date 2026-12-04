@@ -1,4 +1,5 @@
 using MongoDB.Driver;
+using MundoSmart.BlingAssistencia.API.Config;
 using MundoSmart.BlingAssistencia.API.Infrastructure;
 using MundoSmart.BlingAssistencia.API.Models.Mongo;
 
@@ -11,6 +12,7 @@ public interface IPrecificacaoRepository
     Task<PrecificacaoData> SalvarPrecoAsync(PrecificacaoPrecoData preco, CancellationToken cancellationToken = default);
     Task<PrecificacaoData?> ExcluirPrecoAsync(string id, CancellationToken cancellationToken = default);
     Task<PrecificacaoData> SalvarDepreciacaoAsync(PrecificacaoDepreciacaoData depreciacao, CancellationToken cancellationToken = default);
+    Task<PrecificacaoData> SalvarCotacaoAsync(decimal valor, CancellationToken cancellationToken = default);
     Task<PrecificacaoData?> ExcluirDepreciacaoAsync(string modeloId, CancellationToken cancellationToken = default);
 }
 
@@ -82,6 +84,18 @@ public class PrecificacaoRepository : IPrecificacaoRepository
         return doc;
     }
 
+    public async Task<PrecificacaoData> SalvarCotacaoAsync(decimal valor, CancellationToken cancellationToken = default)
+    {
+        var doc = await ObterAsync(cancellationToken);
+        doc.Cotacao = new PrecificacaoCotacaoData
+        {
+            Valor = PrecificacaoPadrao.Limitar(valor, 100m),
+            Competencia = HorarioBrasil.Agora.ToString("yyyy-MM"),
+        };
+        await SalvarAsync(doc, cancellationToken);
+        return doc;
+    }
+
     public async Task<PrecificacaoData?> ExcluirDepreciacaoAsync(string modeloId, CancellationToken cancellationToken = default)
     {
         var doc = await ObterAsync(cancellationToken);
@@ -109,6 +123,9 @@ public class PrecificacaoRepository : IPrecificacaoRepository
         doc.AdicionalNaoOriginal = PrecificacaoPadrao.Limitar(doc.AdicionalNaoOriginal, 80m);
         doc.Itens = PrecificacaoPadrao.Mesclar(doc.Itens);
         doc.Precos ??= [];
+        doc.Cotacao ??= new PrecificacaoCotacaoData();
+        doc.Cotacao.Valor = PrecificacaoPadrao.Limitar(doc.Cotacao.Valor, 100m);
+        doc.Cotacao.Competencia = CompetenciaDe(doc.Cotacao.Competencia);
         doc.Depreciacoes = OrdenarDepreciacoes(doc.Depreciacoes);
         return doc;
     }
@@ -129,10 +146,18 @@ public class PrecificacaoRepository : IPrecificacaoRepository
                 item.PercentualPorPonto = PrecificacaoPadrao.Limitar(item.PercentualPorPonto, 5m);
                 item.AdicionalNaoOriginal = PrecificacaoPadrao.Limitar(item.AdicionalNaoOriginal, 80m);
                 item.Itens = PrecificacaoPadrao.Mesclar(item.Itens);
+                item.ValorDolar = PrecificacaoPadrao.Limitar(item.ValorDolar, 100_000m);
+                item.Avarias = PrecificacaoPadrao.MesclarAvarias(item.Avarias);
                 return item;
             })
             .OrderBy(item => item.Marca, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.Modelo, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    private static string CompetenciaDe(string? valor)
+    {
+        var texto = (valor ?? string.Empty).Trim();
+        return System.Text.RegularExpressions.Regex.IsMatch(texto, @"^\d{4}-\d{2}$") ? texto : string.Empty;
     }
 }

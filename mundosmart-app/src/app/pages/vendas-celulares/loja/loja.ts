@@ -2931,6 +2931,28 @@ export class AparelhosLojaPage implements OnInit, OnDestroy {
     this.jurosTrocaAberto = false;
     this.opcaoJurosVenda = null;
     this.opcaoJurosTroca = null;
+    this.aplicarSugestaoDaPrecificacao(modo);
+  }
+
+  private aplicarSugestaoDaPrecificacao(modo: Modo): void {
+    if (modo !== 'compra' && modo !== 'troca') return;
+    const pagar = Number(this.route.snapshot.queryParamMap.get('pagar'));
+    const modelo = (this.route.snapshot.queryParamMap.get('modelo') ?? '').trim();
+    const assistencia = this.route.snapshot.queryParamMap.get('assistencia') === '1';
+    if (!(pagar > 0) && !modelo && !assistencia) return;
+    const nota = modelo ? `Precificação: ${modelo}.` : '';
+    const valor = pagar > 0 ? Math.round(pagar * 100) / 100 : null;
+    if (modo === 'compra') {
+      if (valor != null) this.compra.valorPago = valor;
+      if (nota) this.entrada.observacoes = nota;
+      if (assistencia) this.entrada.passaPorAssistencia = true;
+      return;
+    }
+    const ficha = this.entradasTroca[0];
+    if (!ficha) return;
+    if (valor != null) ficha.valorAvaliado = valor;
+    if (nota) ficha.dados.observacoes = nota;
+    if (assistencia) ficha.dados.passaPorAssistencia = true;
   }
 
   buscarModeloEntradaFn = (termo: string): Observable<AutocompleteItem[]> => {
