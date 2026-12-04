@@ -12,10 +12,10 @@
         Suas tarefas. Segure o cartão e arraste para outra etapa.
       </p>
       <p class="kanban-ajuda" *ngIf="quadro === 'os' && appAuth.isAdmin()">
-        O backlog fica antes da Entrada. Os dois só mostram OS em fila: fora de retirada, pagamento, concluído, cancelado e placa. O técnico no cartão não tira a OS do backlog. Selecione a pessoa e puxe o cartão para a Entrada dela.
+        O backlog fica antes da Entrada e os dois só mostram OS em fila. Escolha o técnico no cartão para atribuir a OS: ela continua no backlog para ele puxar no dia.
       </p>
       <p class="kanban-ajuda" *ngIf="quadro === 'os' && !appAuth.isAdmin()">
-        Backlog e Entrada só mostram OS em fila. Ter técnico não tira a OS do backlog. Sua fila é a Entrada; se ela esvaziar, você pode puxar uma OS sem dono.
+        Backlog e Entrada só mostram OS em fila. As OS atribuídas a você ficam no backlog. Quando a sua entrada esvaziar, puxe a próxima para o dia.
       </p>
       <p class="kanban-ajuda" *ngIf="!appAuth.isAdmin() && tecnicosProntos && !meuTecnico">
         Seu usuário não está vinculado a um técnico. Peça a um administrador para vincular em Usuários.
@@ -186,6 +186,7 @@
             <p class="tempos" *ngIf="linhasTempo(os) as linhas">
               <span *ngFor="let linha of linhas">{{ linha }}</span>
             </p>
+            <p class="tecnico-os" *ngIf="!appAuth.isAdmin()">{{ os.tecnicoNome || 'Sem técnico' }}</p>
             <label class="dono" *ngIf="appAuth.isAdmin()" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation()">
               <span>Técnico</span>
               <select

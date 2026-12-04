@@ -612,8 +612,7 @@ export class TarefasPage implements OnInit {
   private podePuxarDoBacklog(os: BlingOrdemServico): boolean {
     if (this.appAuth.isAdmin()) return true;
     if (!this.entradaDaPessoaVazia(this.meuTecnico?.nome)) return false;
-    const tecnico = (os.tecnicoNome || '').trim();
-    return !tecnico || this.mesmoNome(tecnico, this.meuTecnico?.nome);
+    return this.mesmoNome(os.tecnicoNome, this.meuTecnico?.nome);
   }
 
   private movimentoPermitido(arraste: CartaoQuadro, colunaId: string): boolean {
@@ -640,13 +639,11 @@ export class TarefasPage implements OnInit {
 
   textoBacklog(): string {
     if (this.appAuth.isAdmin()) {
-      return this.pessoaId
-        ? `Puxe o cartão para a Entrada de ${this.pessoaAtualNome}.`
-        : 'Selecione a pessoa e puxe o cartão para a Entrada dela.';
+      return 'Escolha o técnico no cartão. A OS fica aqui para ele puxar no dia.';
     }
     return this.entradaDaPessoaVazia(this.meuTecnico?.nome)
-      ? 'Sua entrada está vazia. Arraste uma OS sem dono para a Entrada.'
-      : 'Quando a sua entrada esvaziar, você pode puxar uma OS sem dono.';
+      ? 'Sua entrada está vazia. Puxe uma OS atribuída a você.'
+      : 'Quando a sua entrada esvaziar, puxe a próxima OS atribuída a você.';
   }
 
   limparArraste(): void {
