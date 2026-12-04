@@ -29,6 +29,12 @@ export interface ReposicaoPdfOpcoes {
   /** Se false, só abre a janela (consulta histórico) sem disparar impressão. */
   autoPrint?: boolean;
   rodapeExtra?: string;
+  /** Título do documento. Padrão: peças utilizadas no período. */
+  titulo?: string;
+  /** Quando informado, exporta só estas linhas. */
+  itens?: ReposicaoSemanalItem[];
+  /** Rótulo da última coluna. Padrão: Sugerido pedir. */
+  rotuloQuantidade?: string;
 }
 
 /** Só peças utilizadas no período (com saída > 0). */
@@ -66,9 +72,13 @@ export function montarHtmlReposicaoPdf(
   const labelModelo = opts.labelModelo
     ?? ((nome?: string, id?: string) => nome || id || '—');
 
-  const itens = pecasUtilizadas(relatorio);
-  const totalUnidades = itens.reduce((s, i) => s + i.quantidadeSaida, 0);
+  const itens = opts.itens ?? pecasUtilizadas(relatorio);
+  const totalUnidades = opts.itens
+    ? itens.reduce((s, i) => s + (i.sugestaoReposicao ?? 0), 0)
+    : itens.reduce((s, i) => s + (i.quantidadeSaida ?? 0), 0);
   const limiteAmarelo = getEstoqueConfig().limiteAmarelo;
+  const titulo = opts.titulo || 'Peças utilizadas no período';
+  const rotuloQuantidade = opts.rotuloQuantidade || 'Sugerido pedir';
 
   const geradoEm = new Date().toLocaleString('pt-BR', {
     dateStyle: 'short',
@@ -86,7 +96,7 @@ export function montarHtmlReposicaoPdf(
           <th>Cor</th>
           <th class="num">Qtd utilizada</th>
           <th class="num">Disponível</th>
-          <th class="num">Sugerido pedir</th>
+          <th class="num">${esc(rotuloQuantidade)}</th>
         </tr>
       </thead>
       <tbody>
@@ -109,13 +119,13 @@ export function montarHtmlReposicaoPdf(
         }).join('')}
       </tbody>
     </table>`
-    : '<p class="vazio">Nenhuma peça utilizada no período.</p>';
+    : '<p class="vazio">Nenhuma peça selecionada.</p>';
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <title>Peças utilizadas — MundoSmart</title>
+  <title>${esc(titulo)} — MundoSmart</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -164,15 +174,17 @@ export function montarHtmlReposicaoPdf(
   </style>
 </head>
 <body>
-  <h1>Peças utilizadas no período</h1>
+  <h1>${esc(titulo)}</h1>
   <p class="meta">
     <strong>${esc(opts.periodoLabel)}</strong> —
     ${esc(fmtData(relatorio.inicio))} a ${esc(fmtData(relatorio.fim))} —
-    ${esc(totalUnidades)} unidade(s)
+    ${esc(itens.length)} peça(s), ${esc(totalUnidades)} unidade(s)
     ${relatorio.modeloNomeFiltro
       ? ` — filtro: <strong>${esc(relatorio.modeloNomeFiltro)}</strong>`
       : ''}
-    <br/>Sugerido pedir: maior entre (utilizada − disponível) e falta para ${esc(limiteAmarelo)} un. (estoque normal).
+    ${opts.itens
+      ? ''
+      : `<br/>Sugerido pedir: maior entre (utilizada − disponível) e falta para ${esc(limiteAmarelo)} un. (estoque normal).`}
   </p>
   ${corpo}
   <p class="rodape">

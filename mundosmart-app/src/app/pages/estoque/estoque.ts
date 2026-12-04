@@ -426,6 +426,31 @@ interface EstoqueGrupoMarca {
       cursor: pointer;
     }
     .btn-gerar-relatorio:disabled { opacity: 0.45; cursor: not-allowed; }
+    .estoque-painel .btn-gerar-relatorio:hover:not(:disabled) { background: #0d9488; }
+    .reposicao-selecao {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin: 0 0 12px;
+    }
+    .reposicao-selecao span { font-size: 13px; color: #334155; font-weight: 600; }
+    .estoque-painel button.btn-orcamento,
+    .estoque-painel button.btn-pedido {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+    }
+    .estoque-painel button.btn-orcamento { background: #1d4ed8; }
+    .estoque-painel button.btn-pedido { background: #0f766e; }
+    .estoque-painel button.btn-orcamento:hover:not(:disabled) { background: #1e40af; }
+    .estoque-painel button.btn-pedido:hover:not(:disabled) { background: #0d9488; }
+    .estoque-painel button.btn-orcamento:disabled,
+    .estoque-painel button.btn-pedido:disabled { opacity: 0.45; cursor: not-allowed; }
+    .reposicao-check { width: 36px; text-align: center; }
     .historico-relatorios {
       margin-top: 28px;
       padding-top: 18px;
@@ -618,6 +643,7 @@ export class EstoquePage implements OnInit {
   reposicaoInicio = this.dataInputDiasAtras(6);
   reposicaoFim = this.hojeInput();
   reposicaoModeloId = '';
+  private reposicaoSelecionadas = new Set<string>();
 
   // Novo pedido
   readonly limiteItensPedido = LIMITE_ITENS_PEDIDO_COMPRA;
@@ -1653,6 +1679,7 @@ export class EstoquePage implements OnInit {
     salvarPeriodoReposicao(this.periodoReposicao);
     this.carregando = true;
     this.relatorio = undefined;
+    this.reposicaoSelecionadas.clear();
 
     this.service.relatorioReposicao({
       periodo: this.periodoReposicao,
@@ -1739,6 +1766,68 @@ export class EstoquePage implements OnInit {
 
   labelPeriodoReposicaoAtual(): string {
     return labelPeriodoReposicao(this.relatorio?.periodo ?? this.periodoReposicao);
+  }
+
+  chaveReposicao(item: ReposicaoSemanalItem): string {
+    return [item.pecaId, item.modeloId || '', (item.cor || '').trim().toLowerCase()].join('|');
+  }
+
+  reposicaoMarcada(item: ReposicaoSemanalItem): boolean {
+    return this.reposicaoSelecionadas.has(this.chaveReposicao(item));
+  }
+
+  todasReposicoesMarcadas(): boolean {
+    const itens = this.relatorio?.itens ?? [];
+    return itens.length > 0 && itens.every(i => this.reposicaoSelecionadas.has(this.chaveReposicao(i)));
+  }
+
+  alternarReposicao(item: ReposicaoSemanalItem, marcada: boolean): void {
+    const chave = this.chaveReposicao(item);
+    if (marcada) this.reposicaoSelecionadas.add(chave);
+    else this.reposicaoSelecionadas.delete(chave);
+  }
+
+  alternarTodasReposicoes(marcada: boolean): void {
+    this.reposicaoSelecionadas.clear();
+    if (!marcada) return;
+    for (const item of this.relatorio?.itens ?? []) this.reposicaoSelecionadas.add(this.chaveReposicao(item));
+  }
+
+  get qtdReposicaoSelecionada(): number {
+    return this.reposicaoSelecionadas.size;
+  }
+
+  /**
+   * Exporta só as peças marcadas, para pedir orçamento ou fechar o pedido.
+   * A quantidade é a sugerida; se não houver sugestão, usa a utilizada no período.
+   */
+  exportarSelecaoReposicao(tipo: 'orcamento' | 'pedido'): void {
+    if (!this.relatorio) return;
+    const itens = (this.relatorio.itens ?? [])
+      .filter(i => this.reposicaoSelecionadas.has(this.chaveReposicao(i)))
+      .map(i => ({
+        ...i,
+        sugestaoReposicao: (i.sugestaoReposicao ?? 0) > 0
+          ? i.sugestaoReposicao
+          : Math.max(i.quantidadeSaida ?? 0, 1),
+      }));
+    if (!itens.length) {
+      this.setErroUsuario('Marque as peças que entram no orçamento ou no pedido.');
+      return;
+    }
+    const orcamento = tipo === 'orcamento';
+    const titulo = orcamento ? 'Solicitação de orçamento' : 'Pedido de reposição';
+    const html = montarHtmlReposicaoPdf(this.relatorio, {
+      periodoLabel: this.labelPeriodoReposicaoAtual(),
+      labelModelo: (nome, id) => this.labelModeloMovimentacao(nome, id),
+      titulo,
+      itens,
+      rotuloQuantidade: orcamento ? 'Qtd para orçar' : 'Qtd do pedido',
+      rodapeExtra: orcamento
+        ? 'Lista para solicitar orçamento ao fornecedor. Ainda não é um pedido fechado.'
+        : 'Lista para fazer o pedido de reposição.',
+    });
+    abrirJanelaReposicaoPdf(html, `${titulo} — MundoSmart`);
   }
 
   /**

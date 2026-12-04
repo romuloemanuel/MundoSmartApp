@@ -876,8 +876,24 @@
         <span *ngIf="relatorio.modeloNomeFiltro"> — modelo: <strong>{{ relatorio.modeloNomeFiltro }}</strong></span>
       </p>
       <p class="campo-hint" style="margin-bottom:12px">
-        Use <strong>Gerar relatório</strong> para registrar este período (ex.: 13 e 14/07) e evitar pedir pe&ccedil;as de novo.
+        Marque as pe&ccedil;as e exporte s&oacute; essas para solicitar or&ccedil;amento ou fazer o pedido.
+        A quantidade &eacute; a sugerida; se n&atilde;o houver sugest&atilde;o, entra a utilizada no per&iacute;odo.
       </p>
+      <div class="reposicao-selecao" *ngIf="relatorio.itens.length > 0">
+        <span>{{ qtdReposicaoSelecionada }} selecionada(s)</span>
+        <button
+          type="button"
+          class="btn-orcamento"
+          (click)="exportarSelecaoReposicao('orcamento')"
+          [disabled]="qtdReposicaoSelecionada === 0"
+        >Exportar orçamento</button>
+        <button
+          type="button"
+          class="btn-pedido"
+          (click)="exportarSelecaoReposicao('pedido')"
+          [disabled]="qtdReposicaoSelecionada === 0"
+        >Exportar pedido</button>
+      </div>
 
       <p class="campo-hint" style="margin-bottom:12px">
         <strong>Dispon&iacute;vel</strong> usa as mesmas cores do estoque:
@@ -890,6 +906,14 @@
       <table *ngIf="relatorio.itens.length > 0">
         <thead>
           <tr>
+            <th class="reposicao-check">
+              <input
+                type="checkbox"
+                [checked]="todasReposicoesMarcadas()"
+                (change)="alternarTodasReposicoes($any($event.target).checked)"
+                aria-label="Marcar todas as peças"
+              />
+            </th>
             <th>Pe&ccedil;a</th>
             <th>Marca</th>
             <th>Modelo</th>
@@ -901,6 +925,14 @@
         </thead>
         <tbody>
           <tr *ngFor="let r of relatorio.itens">
+            <td class="reposicao-check">
+              <input
+                type="checkbox"
+                [checked]="reposicaoMarcada(r)"
+                (change)="alternarReposicao(r, $any($event.target).checked)"
+                [attr.aria-label]="'Marcar ' + r.pecaNome"
+              />
+            </td>
             <td>{{ r.pecaNome }}</td>
             <td>{{ r.marcaPeca || '—' }}</td>
             <td>{{ labelModeloMovimentacao(r.modeloNome, r.modeloId) }}</td>
