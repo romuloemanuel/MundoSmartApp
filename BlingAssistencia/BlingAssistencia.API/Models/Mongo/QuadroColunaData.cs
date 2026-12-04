@@ -50,4 +50,8 @@ public class OsQuadroData
 
     [BsonElement("ordem")]
     public int Ordem { get; set; }
+
+    /// <summary>A OS foi puxada para a Entrada. Sem isso, em fila fica no backlog mesmo com técnico.</summary>
+    [BsonElement("puxada")]
+    public bool Puxada { get; set; }
 }

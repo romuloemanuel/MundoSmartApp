@@ -12,10 +12,10 @@
         Suas tarefas. Segure o cartão e arraste para outra etapa.
       </p>
       <p class="kanban-ajuda" *ngIf="quadro === 'os' && appAuth.isAdmin()">
-        O backlog fica antes da Entrada. Selecione a pessoa, puxe o cartão para a Entrada dela e arraste para definir a ordem. Só o administrador puxa; se a entrada da pessoa esvaziar, ela pode escolher uma OS sem dono.
+        O backlog fica antes da Entrada. Os dois só mostram OS em fila: fora de retirada, pagamento, concluído, cancelado e placa. O técnico no cartão não tira a OS do backlog. Selecione a pessoa e puxe o cartão para a Entrada dela.
       </p>
       <p class="kanban-ajuda" *ngIf="quadro === 'os' && !appAuth.isAdmin()">
-        Sua fila é a Entrada. Arraste para a etapa. Se a sua entrada esvaziar, você pode puxar uma OS sem dono do backlog. Na bancada, Aguardando peça e Aguardando aprovação atualizam o status da OS.
+        Backlog e Entrada só mostram OS em fila. Ter técnico não tira a OS do backlog. Sua fila é a Entrada; se ela esvaziar, você pode puxar uma OS sem dono.
       </p>
       <p class="kanban-ajuda" *ngIf="!appAuth.isAdmin() && tecnicosProntos && !meuTecnico">
         Seu usuário não está vinculado a um técnico. Peça a um administrador para vincular em Usuários.

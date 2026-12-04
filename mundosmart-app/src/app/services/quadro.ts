@@ -19,6 +19,7 @@ export interface OsQuadroPosicao {
   osId: number;
   colunaId: string;
   ordem: number;
+  puxada?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -52,7 +53,7 @@ export class QuadroService {
     return this.http.get<OsQuadroPosicao[]>(`${this.apiUrl}/os`);
   }
 
-  reordenarOs(itens: { osId: number; colunaId: string; ordem: number }[]): Observable<void> {
+  reordenarOs(itens: { osId: number; colunaId: string; ordem: number; puxada?: boolean }[]): Observable<void> {
     return this.http.post<void>(`${this.apiUrl}/os/reordenar`, { itens });
   }
 }

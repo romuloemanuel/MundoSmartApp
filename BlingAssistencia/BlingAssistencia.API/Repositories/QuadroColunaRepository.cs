@@ -289,12 +289,14 @@ public class OsQuadroRepository : IOsQuadroRepository
                     OsId = item.OsId,
                     ColunaId = item.ColunaId.Trim(),
                     Ordem = item.Ordem,
+                    Puxada = item.Puxada,
                 }, cancellationToken: cancellationToken);
                 continue;
             }
 
             atual.ColunaId = item.ColunaId.Trim();
             atual.Ordem = item.Ordem;
+            atual.Puxada = item.Puxada;
             await _collection.ReplaceOneAsync(x => x.Id == atual.Id, atual, cancellationToken: cancellationToken);
         }
     }

@@ -24,6 +24,7 @@ import {
   SITUACAO_OS_NA_ASSISTENCIA,
   SITUACAO_OS_NA_BANCADA,
   SITUACAO_OS_REPARO_AVANCADO_PLACA,
+  osSituacaoForaFiltroSemRetirada,
 } from '../../config/os-situacao.config';
 import { OsSituacaoDialogService } from '../../services/os-situacao-dialog';
 import { osSituacaoCancelada, osSituacaoConcluida } from '../ordens-servico/os-situacao.util';
@@ -64,7 +65,7 @@ export class TarefasPage implements OnInit {
   tarefas: Tarefa[] = [];
   ordens: BlingOrdemServico[] = [];
   tecnicos: Tecnico[] = [];
-  posicoes = new Map<number, { colunaId: string; ordem: number }>();
+  posicoes = new Map<number, { colunaId: string; ordem: number; puxada: boolean }>();
 
   carregando = false;
   tecnicosProntos = false;
@@ -870,7 +871,7 @@ export class TarefasPage implements OnInit {
     }).subscribe({
       next: ({ colunas, posicoes, fila, placa, prontas }) => {
         this.colunasOs = this.ordenarColunas(colunas);
-        this.posicoes = new Map((posicoes ?? []).filter(p => p.osId).map(p => [p.osId, { colunaId: p.colunaId, ordem: p.ordem }] as const));
+        this.posicoes = new Map((posicoes ?? []).filter(p => p.osId).map(p => [p.osId, { colunaId: p.colunaId, ordem: p.ordem, puxada: !!p.puxada }] as const));
         const mapa = new Map<number, BlingOrdemServico>();
         for (const os of [...fila, ...placa]) {
           if (os.id == null) continue;
@@ -1059,7 +1060,7 @@ export class TarefasPage implements OnInit {
         cartao.tarefa.coluna = colunaId;
         cartao.tarefa.ordem = ordem;
       } else if (cartao.os?.id) {
-        this.posicoes.set(cartao.os.id, { colunaId, ordem });
+        this.posicoes.set(cartao.os.id, { colunaId, ordem, puxada: this.colunaEhEntradaId(colunaId) });
       }
     });
   }
@@ -1081,7 +1082,7 @@ export class TarefasPage implements OnInit {
     for (const os of this.ordens) {
       if (!os.id) continue;
       const pos = this.posicoes.get(os.id);
-      if (pos && ids.has(pos.colunaId)) osItens.push({ osId: os.id, colunaId: pos.colunaId, ordem: pos.ordem });
+      if (pos && ids.has(pos.colunaId)) osItens.push({ osId: os.id, colunaId: pos.colunaId, ordem: pos.ordem, puxada: pos.puxada });
     }
     if (osItens.length) {
       this.quadroService.reordenarOs(osItens).subscribe({
@@ -1146,17 +1147,18 @@ export class TarefasPage implements OnInit {
     return dia === this.diaPronto;
   }
 
+  private osEmFila(os: BlingOrdemServico): boolean {
+    return !osSituacaoForaFiltroSemRetirada(os.situacao);
+  }
+
   private colunaIdDaOs(os: BlingOrdemServico): string {
     if (osSituacaoConcluida(os.situacao)) return this.colunaPronto()?.id || '';
     const peloStatus = this.colunaDoStatus(os.situacao);
     if (peloStatus) return peloStatus;
+    if (!this.osEmFila(os)) return '';
     const salva = os.id != null ? this.posicoes.get(os.id) : undefined;
-    const salvaValida = salva
-      && this.colunasOs.some(c => c.id === salva.colunaId)
-      && !this.situacaoDaColuna(this.colunasOs.find(c => c.id === salva.colunaId)?.nome)
-      && !this.colunaEhProntoId(salva.colunaId);
-    if (salvaValida && salva) return salva.colunaId;
-    return this.colunaBacklog()?.id || this.colunasOs.find(c => !this.colunaEhPronto(c))?.id || '';
+    if (salva?.puxada && this.colunaEhEntradaId(salva.colunaId)) return this.colunaEntrada()?.id || '';
+    return this.colunaBacklog()?.id || '';
   }
 
   private colunaDoStatus(situacao?: string | null): string | null {

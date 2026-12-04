@@ -127,6 +127,7 @@ public class QuadroController : ControllerBase
                         OsId = x.OsId,
                         ColunaId = coluna?.Id ?? "",
                         Ordem = x.Ordem,
+                        Puxada = x.Puxada,
                     };
                 })
                 .Where(x => !string.IsNullOrEmpty(x.ColunaId))
@@ -150,5 +151,5 @@ public class QuadroController : ControllerBase
 
 public record QuadroColunaSalvarRequest(string? Nome, string? Cor, string? Quadro);
 public record QuadroColunasOrdemRequest(List<string>? Ids);
-public record OsQuadroMoverItem(long OsId, string? ColunaId, int Ordem);
+public record OsQuadroMoverItem(long OsId, string? ColunaId, int Ordem, bool Puxada = false);
 public record OsQuadroReordenarRequest(List<OsQuadroMoverItem>? Itens);
