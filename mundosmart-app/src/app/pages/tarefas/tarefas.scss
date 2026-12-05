@@ -257,6 +257,23 @@
   line-height: 1.35;
 }
 
+.coluna button.btn-loja {
+  margin: 0 12px 8px;
+  padding: 4px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  align-self: flex-start;
+}
+
+.coluna button.btn-loja:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
 .coluna-topo {
   display: flex;
   align-items: center;
@@ -583,6 +600,29 @@
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
+}
+
+.card button.btn-pausar {
+  display: inline-block;
+  margin: 8px 0 0 10px;
+  padding: 3px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.card button.btn-pausar:hover:not(:disabled) {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.card button.btn-pausar:disabled {
+  opacity: 0.6;
+  background: #fff;
+  color: #94a3b8;
 }
 
 .somente-leitura-aviso {

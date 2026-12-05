@@ -33,6 +33,11 @@ export const TECNICO_OS_REPARO_AVANCADO_PLACA = 'Rômulo';
  * Permanece válida para OS antigas; não entra mais no filtro da lista.
  */
 export const SITUACAO_OS_CELULAR_DA_LOJA = 'Celular da loja';
+/**
+ * Aparelho da loja que não será arrumado agora.
+ * Sai da fila e das listas, sem concluir. Dá para voltar a Na assistência.
+ */
+export const SITUACAO_OS_NAO_ARRUMAR_AGORA = 'Não arrumar agora';
 export const SITUACAO_OS_CANCELADO = 'Cancelado';
 export const SITUACAO_OS_CONCLUIDO = 'Concluído';
 
@@ -74,13 +79,14 @@ export const SITUACOES_OS: string[] = [
   SITUACAO_OS_RETIRADO_AGUARDANDO_PAGAMENTO,
   SITUACAO_OS_REPARO_AVANCADO_PLACA,
   SITUACAO_OS_CELULAR_DA_LOJA,
+  SITUACAO_OS_NAO_ARRUMAR_AGORA,
   SITUACAO_OS_CANCELADO,
   SITUACAO_OS_CONCLUIDO,
 ];
 
 export const SITUACOES_OS_FILTRO: { value: string; label: string }[] = [
-  { value: SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO, label: 'Todas (exceto Concluído, Cancelado e placa)' },
-  { value: SITUACAO_OS_FILTRO_EXCETO_RETIRADA, label: 'Em fila (sem retirada, pagamento, concluído e placa)' },
+  { value: SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO, label: 'Todas (exceto Concluído, Cancelado, placa e não arrumar agora)' },
+  { value: SITUACAO_OS_FILTRO_EXCETO_RETIRADA, label: 'Em fila (sem retirada, pagamento, concluído, placa e não arrumar agora)' },
   { value: '', label: 'Todas' },
   ...SITUACOES_OS
     .filter(s => s !== SITUACAO_OS_CELULAR_DA_LOJA)
@@ -120,6 +126,8 @@ const ALIASES: Record<string, string> = {
   'celular da loja': SITUACAO_OS_CELULAR_DA_LOJA,
   'celular loja': SITUACAO_OS_CELULAR_DA_LOJA,
   'sem prioridade': SITUACAO_OS_CELULAR_DA_LOJA,
+  'não arrumar agora': SITUACAO_OS_NAO_ARRUMAR_AGORA,
+  'nao arrumar agora': SITUACAO_OS_NAO_ARRUMAR_AGORA,
   cancelada: SITUACAO_OS_CANCELADO,
   cancelado: SITUACAO_OS_CANCELADO,
   concluida: SITUACAO_OS_CONCLUIDO,
@@ -169,6 +177,10 @@ export function osSituacaoCelularDaLoja(situacao?: string | null): boolean {
   return normalizarSituacaoOs(situacao) === SITUACAO_OS_CELULAR_DA_LOJA;
 }
 
+export function osSituacaoNaoArrumarAgora(situacao?: string | null): boolean {
+  return normalizarSituacaoOs(situacao) === SITUACAO_OS_NAO_ARRUMAR_AGORA;
+}
+
 /** Cliente da própria loja (cadastro Mundo Smart), não um cliente externo. */
 export function clienteEhLojaMundoSmart(nome?: string | null, id?: number | null): boolean {
   if (id != null && CONTATO_IDS_LOJA_MUNDO_SMART.includes(Number(id))) return true;
@@ -182,13 +194,14 @@ export function osEhLojaMundoSmart(os?: {
   return clienteEhLojaMundoSmart(os?.contato?.nome, os?.contato?.id);
 }
 
-/** Fora do filtro padrão da lista (Concluído, Cancelado e placa). */
+/** Fora do filtro padrão da lista (Concluído, Cancelado, placa e não arrumar agora). */
 export function osSituacaoForaFiltroPadrao(situacao?: string | null): boolean {
   const s = normalizarSituacaoOs(situacao);
   return (
     s === SITUACAO_OS_CONCLUIDO
     || s === SITUACAO_OS_CANCELADO
     || s === SITUACAO_OS_REPARO_AVANCADO_PLACA
+    || s === SITUACAO_OS_NAO_ARRUMAR_AGORA
   );
 }
 
@@ -268,11 +281,15 @@ export function situacoesDisponiveisParaCliente(
   lojaOrigem?: string | null,
   clienteNome?: string | null,
   situacaoAtual?: string | null,
-  _clienteId?: number | null,
+  clienteId?: number | null,
 ): string[] {
   const todas = situacoesDisponiveisPorLoja(lojaOrigem);
-  if (osSituacaoCelularDaLoja(situacaoAtual)) return todas;
-  return todas.filter(s => s !== SITUACAO_OS_CELULAR_DA_LOJA);
+  const loja = clienteEhLojaMundoSmart(clienteNome, clienteId);
+  return todas.filter(s => {
+    if (s === SITUACAO_OS_CELULAR_DA_LOJA && !osSituacaoCelularDaLoja(situacaoAtual)) return false;
+    if (s === SITUACAO_OS_NAO_ARRUMAR_AGORA && !loja && !osSituacaoNaoArrumarAgora(situacaoAtual)) return false;
+    return true;
+  });
 }
 
 /** Normaliza a situação; padrão Aberto quando vazia. */

@@ -310,6 +310,7 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
         var categoria = OsSituacaoHelper.ExigirCategoriaCancelamento(situacao, categoriaCancelamento, motivoCancelamento);
         OsSituacaoHelper.ValidarSituacaoPorLoja(situacao, local.LojaOrigem);
         OsSituacaoHelper.ValidarCelularDaLoja(situacao, local.ContatoNome, local.ContatoId);
+        OsSituacaoHelper.ValidarNaoArrumarAgora(situacao, local.ContatoNome, local.ContatoId);
 
         var situacaoAnterior = local.Situacao;
 

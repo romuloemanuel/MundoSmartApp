@@ -452,6 +452,10 @@ public class OsLocalRepository : IOsLocalRepository
                 filtro &= Builders<OsLocalData>.Filter.Eq(x => x.Situacao, filtros.Situacao.Trim());
             }
         }
+        else if (string.IsNullOrWhiteSpace(filtros.Numero))
+        {
+            filtro &= Builders<OsLocalData>.Filter.Ne(x => x.Situacao, OsSituacaoHelper.NaoArrumarAgora);
+        }
 
         if (filtros.Retorno.HasValue)
             filtro &= Builders<OsLocalData>.Filter.Eq(x => x.Retorno, filtros.Retorno.Value);

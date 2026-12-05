@@ -22,8 +22,10 @@ import {
   SITUACAO_OS_CONCLUIDO,
   SITUACAO_OS_FILTRO_EXCETO_CONCLUIDO,
   SITUACAO_OS_NA_ASSISTENCIA,
+  SITUACAO_OS_NAO_ARRUMAR_AGORA,
   SITUACAO_OS_NA_BANCADA,
   SITUACAO_OS_REPARO_AVANCADO_PLACA,
+  osEhLojaMundoSmart,
   osSituacaoForaFiltroSemRetirada,
 } from '../../config/os-situacao.config';
 import { OsSituacaoDialogService } from '../../services/os-situacao-dialog';
@@ -77,6 +79,8 @@ export class TarefasPage implements OnInit {
 
   busca = '';
   pessoaId = '';
+  mostrarAparelhosLoja = false;
+  pausandoOsId: number | null = null;
   tituloRapido = '';
 
   modalAberto = false;
@@ -239,7 +243,23 @@ export class TarefasPage implements OnInit {
   }
 
   cartoesDaColuna(colunaId: string): CartaoQuadro[] {
-    return this.cartoesColuna(colunaId, true);
+    const cartoes = this.cartoesColuna(colunaId, true);
+    if (!this.colunaEhBacklogId(colunaId) || this.aparelhosLojaVisiveis()) return cartoes;
+    return cartoes.filter(c => !this.osDaLoja(c.os));
+  }
+
+  aparelhosLojaNoBacklog(): number {
+    const id = this.colunaBacklog()?.id;
+    if (!id) return 0;
+    return this.cartoesColuna(id, true).filter(c => this.osDaLoja(c.os)).length;
+  }
+
+  aparelhosLojaVisiveis(): boolean {
+    return this.appAuth.isAdmin() && this.mostrarAparelhosLoja;
+  }
+
+  alternarAparelhosLoja(): void {
+    this.mostrarAparelhosLoja = !this.mostrarAparelhosLoja;
   }
 
   abrirNova(colunaId?: string): void {
@@ -536,6 +556,19 @@ export class TarefasPage implements OnInit {
       return;
     }
     if (!escopo) {
+      if (this.colunaEhBacklogId(colunaId)) {
+        const clientes = base.filter(c => !this.osDaLoja(c.os));
+        const lojas = base.filter(c => this.osDaLoja(c.os));
+        const grupo = this.osDaLoja(arraste.os) ? lojas : clientes;
+        let index = grupo.length;
+        if (antesChave) {
+          const pos = grupo.findIndex(c => c.chave === antesChave);
+          if (pos >= 0) index = pos;
+        }
+        grupo.splice(index, 0, { ...arraste, colunaId });
+        this.gravarOrdem(colunaId, [...clientes, ...lojas]);
+        return;
+      }
       let index = base.length;
       if (antesChave) {
         const pos = base.findIndex(c => c.chave === antesChave);
@@ -610,6 +643,7 @@ export class TarefasPage implements OnInit {
   }
 
   private podePuxarDoBacklog(os: BlingOrdemServico): boolean {
+    if (this.osDaLoja(os) && !this.appAuth.isAdmin()) return false;
     if (this.appAuth.isAdmin()) return true;
     if (!this.entradaDaPessoaVazia(this.meuTecnico?.nome)) return false;
     return this.mesmoNome(os.tecnicoNome, this.meuTecnico?.nome);
@@ -618,6 +652,7 @@ export class TarefasPage implements OnInit {
   private movimentoPermitido(arraste: CartaoQuadro, colunaId: string): boolean {
     const os = arraste.os;
     if (!os) return true;
+    if (this.osDaLoja(os) && this.colunaEhEntradaId(colunaId)) return false;
     const origemBacklog = this.colunaEhBacklogId(arraste.colunaId);
     if (!this.appAuth.isAdmin()) {
       if (this.colunaEhBacklogId(colunaId)) return false;
@@ -1046,7 +1081,39 @@ export class TarefasPage implements OnInit {
         os,
       }))
       : [];
-    return [...tarefas, ...ordens].sort((a, b) => a.ordem - b.ordem || a.chave.localeCompare(b.chave));
+    const lista: CartaoQuadro[] = [...tarefas, ...ordens].sort((a, b) => a.ordem - b.ordem || a.chave.localeCompare(b.chave));
+    if (this.quadro === 'os' && this.colunaEhBacklogId(colunaId)) {
+      return [
+        ...lista.filter(c => !this.osDaLoja(c.os)),
+        ...lista.filter(c => this.osDaLoja(c.os)),
+      ];
+    }
+    return lista;
+  }
+
+  aparelhoDaLoja(os?: BlingOrdemServico): boolean {
+    return this.osDaLoja(os);
+  }
+
+  deixarSemArrumar(os: BlingOrdemServico): void {
+    if (!os.id || this.pausandoOsId != null) return;
+    const id = os.id;
+    this.pausandoOsId = id;
+    this.erro = '';
+    this.osService.alterarSituacao(id, SITUACAO_OS_NAO_ARRUMAR_AGORA).subscribe({
+      next: () => {
+        os.situacao = SITUACAO_OS_NAO_ARRUMAR_AGORA;
+        if (this.pausandoOsId === id) this.pausandoOsId = null;
+      },
+      error: () => {
+        if (this.pausandoOsId === id) this.pausandoOsId = null;
+        this.erro = 'Não foi possível tirar o aparelho da fila.';
+      },
+    });
+  }
+
+  private osDaLoja(os?: BlingOrdemServico): boolean {
+    return !!os && osEhLojaMundoSmart(os);
   }
 
   private gravarOrdem(colunaId: string, cartoes: CartaoQuadro[]): void {
@@ -1153,6 +1220,7 @@ export class TarefasPage implements OnInit {
     const peloStatus = this.colunaDoStatus(os.situacao);
     if (peloStatus) return peloStatus;
     if (!this.osEmFila(os)) return '';
+    if (this.osDaLoja(os)) return this.colunaBacklog()?.id || '';
     const salva = os.id != null ? this.posicoes.get(os.id) : undefined;
     if (salva?.puxada && this.colunaEhEntradaId(salva.colunaId)) return this.colunaEntrada()?.id || '';
     return this.colunaBacklog()?.id || '';

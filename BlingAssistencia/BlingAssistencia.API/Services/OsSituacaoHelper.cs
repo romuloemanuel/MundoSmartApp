@@ -33,6 +33,8 @@ public static class OsSituacaoHelper
     public const string TecnicoReparoAvancadoPlaca = "Rômulo";
     /// <summary>Situação legada. Aparelho da loja é o cliente Mundo Smart, não este status.</summary>
     public const string CelularDaLoja = "Celular da loja";
+    /// <summary>Aparelho da loja fora da fila, sem concluir. Pode voltar para Na assistência.</summary>
+    public const string NaoArrumarAgora = "Não arrumar agora";
     public const string NomeClienteLojaMundoSmart = "Mundo Smart";
     /// <summary>Cadastro local do cliente Mundo Smart. Em produção o nome também identifica.</summary>
     public const long ContatoIdLojaMundoSmartLocal = 5;
@@ -76,6 +78,7 @@ public static class OsSituacaoHelper
         RetiradoAguardandoPagamento,
         ReparoAvancadoPlaca,
         CelularDaLoja,
+        NaoArrumarAgora,
         Cancelado,
         Concluido
     ];
@@ -102,6 +105,7 @@ public static class OsSituacaoHelper
             "retirado aguardando pagamento" or "retirado aguardando pagto" => RetiradoAguardandoPagamento,
             "reparo avançado em placa" or "reparo avancado em placa" or "reparo em placa" => ReparoAvancadoPlaca,
             "celular da loja" or "celular loja" or "sem prioridade" => CelularDaLoja,
+            "não arrumar agora" or "nao arrumar agora" => NaoArrumarAgora,
             "cancelada" or "cancelado" => Cancelado,
             "concluida" or "concluída" or "concluido" or "concluído" => Concluido,
             _ => SituacoesValidas.Contains(raw, StringComparer.OrdinalIgnoreCase) ? raw : raw
@@ -165,6 +169,9 @@ public static class OsSituacaoHelper
     public static bool EhCelularDaLoja(string? situacao) =>
         string.Equals(Normalizar(situacao), CelularDaLoja, StringComparison.OrdinalIgnoreCase);
 
+    public static bool EhNaoArrumarAgora(string? situacao) =>
+        string.Equals(Normalizar(situacao), NaoArrumarAgora, StringComparison.OrdinalIgnoreCase);
+
     public static readonly long[] ContatoIdsLojaMundoSmart = [ContatoIdLojaMundoSmartLocal];
 
     /// <summary>Cadastro da própria loja, não um cliente externo.</summary>
@@ -185,9 +192,16 @@ public static class OsSituacaoHelper
             throw new ArgumentException("Celular da loja só pode ser usado no aparelho da Mundo Smart.");
     }
 
-    /// <summary>Fora do filtro padrão da lista: Concluído, Cancelado e placa.</summary>
+    public static void ValidarNaoArrumarAgora(string? situacao, string? clienteNome, long? contatoId = null)
+    {
+        if (!EhNaoArrumarAgora(situacao)) return;
+        if (!ClienteEhLojaMundoSmart(clienteNome, contatoId))
+            throw new ArgumentException("Não arrumar agora só pode ser usado no aparelho da Mundo Smart.");
+    }
+
+    /// <summary>Fora do filtro padrão da lista: Concluído, Cancelado, placa e não arrumar agora.</summary>
     public static bool EhForaFiltroPadrao(string? situacao) =>
-        EhFinalizada(situacao) || EhReparoAvancadoPlaca(situacao);
+        EhFinalizada(situacao) || EhReparoAvancadoPlaca(situacao) || EhNaoArrumarAgora(situacao);
 
     /// <summary>Fora da fila ativa: o padrão, mais retirada do cliente e pagamento pendente.</summary>
     public static bool EhForaFiltroSemRetirada(string? situacao)
@@ -247,7 +261,7 @@ public static class OsSituacaoHelper
         "cancelada",
     ];
 
-    /// <summary>Regex: só situações do board padrão (exclui Concluído, Cancelado, placa e celular da loja).</summary>
+    /// <summary>Regex: só situações do board padrão (exclui Concluído, Cancelado, placa e não arrumar agora).</summary>
     public static BsonRegularExpression SituacoesEmAndamentoRegex { get; } = CriarRegexEmAndamento();
 
     private static BsonRegularExpression CriarRegexEmAndamento()

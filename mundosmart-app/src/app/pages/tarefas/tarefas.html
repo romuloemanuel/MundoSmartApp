@@ -12,10 +12,10 @@
         Suas tarefas. Segure o cartão e arraste para outra etapa.
       </p>
       <p class="kanban-ajuda" *ngIf="quadro === 'os' && appAuth.isAdmin()">
-        O backlog fica antes da Entrada e os dois só mostram OS em fila. Escolha o técnico no cartão para atribuir a OS: ela continua no backlog para ele puxar no dia.
+        O backlog fica antes da Entrada e os dois só mostram OS em fila. Escolha o técnico no cartão para atribuir a OS: ela continua no backlog para ele puxar no dia. Em aparelho da Mundo Smart, use Não arrumar agora para tirar da fila e das listas. Para arrumar de novo, mude a situação para Na assistência.
       </p>
       <p class="kanban-ajuda" *ngIf="quadro === 'os' && !appAuth.isAdmin()">
-        Backlog e Entrada só mostram OS em fila. As OS atribuídas a você ficam no backlog. Quando a sua entrada esvaziar, puxe a próxima para o dia.
+        Backlog e Entrada só mostram OS em fila. As OS atribuídas a você ficam no backlog. Quando a sua entrada esvaziar, puxe a próxima para o dia. Aparelho da Mundo Smart não aparece aqui.
       </p>
       <p class="kanban-ajuda" *ngIf="!appAuth.isAdmin() && tecnicosProntos && !meuTecnico">
         Seu usuário não está vinculado a um técnico. Peça a um administrador para vincular em Usuários.
@@ -121,6 +121,14 @@
         <button type="button" class="btn-mais" *ngIf="quadro === 'tarefas'" (click)="abrirNova(coluna.id)" [disabled]="!podeCriarTarefa" title="Nova tarefa nesta etapa">+</button>
       </header>
       <p class="coluna-nota" *ngIf="quadro === 'os' && colunaEhBacklog(coluna)">{{ textoBacklog() }}</p>
+      <button
+        type="button"
+        class="btn-loja"
+        *ngIf="quadro === 'os' && colunaEhBacklog(coluna) && appAuth.isAdmin() && aparelhosLojaNoBacklog()"
+        (click)="alternarAparelhosLoja()"
+      >
+        {{ aparelhosLojaVisiveis() ? 'Ocultar aparelhos da loja' : 'Mostrar aparelhos da loja (' + aparelhosLojaNoBacklog() + ')' }}
+      </button>
       <div class="coluna-cards">
         <article
           class="card"
@@ -200,6 +208,16 @@
               </select>
             </label>
             <a class="abrir-os" draggable="false" [routerLink]="['/ordens-servico', os.id]" (click)="$event.stopPropagation()">Abrir OS</a>
+            <button
+              type="button"
+              class="btn-pausar"
+              *ngIf="appAuth.isAdmin() && aparelhoDaLoja(os)"
+              [disabled]="pausandoOsId === os.id"
+              (mousedown)="$event.stopPropagation()"
+              (click)="$event.stopPropagation(); deixarSemArrumar(os)"
+            >
+              Não arrumar agora
+            </button>
           </ng-container>
         </article>
         <p class="coluna-vazia" *ngIf="!cartoesDaColuna(coluna.id || '').length">{{ textoColunaVazia(coluna) }}</p>

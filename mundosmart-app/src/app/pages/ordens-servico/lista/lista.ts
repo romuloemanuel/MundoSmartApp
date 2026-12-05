@@ -17,6 +17,7 @@ import {
   osSituacaoRetiradoAguardandoPagamento,
   osSituacaoReparoAvancadoPlaca,
   osSituacaoCelularDaLoja,
+  osSituacaoNaoArrumarAgora,
   clienteEhLojaMundoSmart,
   osEhLojaMundoSmart,
   osSituacaoForaFiltroPadrao,
@@ -890,6 +891,10 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
         ? osSituacaoForaFiltroSemRetirada
         : osSituacaoForaFiltroPadrao;
       lista = lista.filter(os => !fora(os.situacao));
+      removidosPadrao = antes - lista.length;
+    } else if (!this.filtros.numero?.trim() && !this.filtros.situacao) {
+      const antes = lista.length;
+      lista = lista.filter(os => !osSituacaoNaoArrumarAgora(os.situacao));
       removidosPadrao = antes - lista.length;
     }
 

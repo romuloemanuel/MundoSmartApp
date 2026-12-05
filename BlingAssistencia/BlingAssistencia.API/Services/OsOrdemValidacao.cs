@@ -46,6 +46,7 @@ public static class OsOrdemValidacao
             os.MotivoCancelamento = null;
         OsSituacaoHelper.ValidarSituacaoPorLoja(os.Situacao, os.LojaOrigem);
         OsSituacaoHelper.ValidarCelularDaLoja(os.Situacao, os.Contato?.Nome, os.Contato?.Id);
+        OsSituacaoHelper.ValidarNaoArrumarAgora(os.Situacao, os.Contato?.Nome, os.Contato?.Id);
 
         if (OsSituacaoHelper.EhAguardandoPeca(os.Situacao)
             && !OsSituacaoHelper.DataUtilValida(os.DataPrazoPeca))

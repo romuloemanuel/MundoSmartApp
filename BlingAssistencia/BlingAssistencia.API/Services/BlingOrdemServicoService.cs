@@ -219,6 +219,7 @@ public class BlingOrdemServicoService : IBlingOrdemServicoService
         situacao = OsSituacaoHelper.AjustarParaLoja(situacao, local?.LojaOrigem);
         var categoria = OsSituacaoHelper.ExigirCategoriaCancelamento(situacao, categoriaCancelamento, motivoCancelamento);
         OsSituacaoHelper.ValidarSituacaoPorLoja(situacao, local?.LojaOrigem);
+        OsSituacaoHelper.ValidarNaoArrumarAgora(situacao, local?.ContatoNome, local?.ContatoId);
 
         _bling.EnsureEnabled();
         var http = _blingClient.CreateClient();
