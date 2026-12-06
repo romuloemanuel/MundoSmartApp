@@ -1,9 +1,9 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, of, TimeoutError, timeout } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { map, skip } from 'rxjs/operators';
 import { modeloParaAutocomplete } from '../../utils/modelo-autocomplete.util';
 import { unificarNomesMarca } from '../../utils/marca.util';
 import { EstoqueService } from '../../services/estoque';
@@ -549,6 +549,7 @@ interface EstoqueGrupoMarca {
 })
 export class EstoquePage implements OnInit {
   aba: AbaEstoque = 'estoque';
+  private abaRotaAplicada = false;
   carregando = false;
   erro = '';
   sucesso = '';
@@ -698,6 +699,7 @@ export class EstoquePage implements OnInit {
     private aparelhosService: AparelhosService,
     private categoriasPecaService: CategoriasPecaService,
     private route: ActivatedRoute,
+    private router: Router,
     private cdr: ChangeDetectorRef,
     public appAuth: AppAuthService,
   ) {}
@@ -715,12 +717,19 @@ export class EstoquePage implements OnInit {
     });
     this.carregarMarcasCatalogo();
     this.gridPedidos.pageSize = 10;
+    this.aplicarAbaDaRota();
+    this.route.queryParamMap.pipe(skip(1)).subscribe(() => this.aplicarAbaDaRota());
+  }
+
+  private aplicarAbaDaRota(): void {
     const abaQuery = this.route.snapshot.queryParamMap.get('aba') as AbaEstoque | null;
     const abasValidas: AbaEstoque[] = [
       'estoque', 'pedidos', 'saidas', 'reposicao', 'financeiro', 'garantia', 'novo-pedido', 'nova-saida',
     ];
     let aba = abaQuery && abasValidas.includes(abaQuery) ? abaQuery : 'estoque';
     if (aba === 'financeiro' && !this.appAuth.isAdmin()) aba = 'estoque';
+    if (aba === this.aba && this.abaRotaAplicada) return;
+    this.abaRotaAplicada = true;
     this.irPara(aba);
   }
 
@@ -740,6 +749,14 @@ export class EstoquePage implements OnInit {
       aba = 'estoque';
     }
     this.aba = aba;
+    this.abaRotaAplicada = true;
+    if (this.route.snapshot.queryParamMap.get('aba') !== aba) {
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { aba },
+        replaceUrl: true,
+      });
+    }
     this.erro = '';
     this.sucesso = '';
     this.pedidoDetalhe = undefined;

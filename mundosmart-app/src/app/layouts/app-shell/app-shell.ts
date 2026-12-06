@@ -57,12 +57,40 @@ const SIDEBAR_AUTO_FECHAR_ATE = 1400;
           <a *ngIf="appAuth.isAdmin()" routerLink="/receitas" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Receitas</a>
           <a *ngIf="appAuth.isAdmin()" routerLink="/custos-reinvestimento" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Custos e reinvestimento</a>
           <a routerLink="/painel-tv" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" (click)="fecharMenuSeEstreito()">Painel TV</a>
-          <a routerLink="/estoque" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Pe&ccedil;as &amp; Estoque</a>
+          <div
+            class="nav-grupo"
+            [class.aberto]="submenuEstoqueAberto"
+            [class.ativo]="rotaEstoqueAtiva"
+            (click)="$event.stopPropagation()"
+          >
+            <button
+              type="button"
+              class="nav-grupo-btn"
+              [class.active]="rotaEstoqueAtiva"
+              [attr.aria-expanded]="submenuEstoqueAberto"
+              (click)="alternarSubmenuEstoque($event)"
+            >
+              Estoque
+              <span class="nav-grupo-seta" aria-hidden="true"></span>
+            </button>
+            <div class="nav-submenu" *ngIf="submenuEstoqueAberto">
+              <a routerLink="/estoque" [queryParams]="{ aba: 'estoque' }" [class.active]="abaEstoqueAtiva('estoque')" (click)="aoClicarItemEstoque()">Pe&ccedil;as e saldo</a>
+              <a routerLink="/estoque" [queryParams]="{ aba: 'pedidos' }" [class.active]="abaEstoqueAtiva('pedidos')" (click)="aoClicarItemEstoque()">Pedidos</a>
+              <a routerLink="/estoque" [queryParams]="{ aba: 'saidas' }" [class.active]="abaEstoqueAtiva('saidas')" (click)="aoClicarItemEstoque()">Sa&iacute;das</a>
+              <a routerLink="/estoque" [queryParams]="{ aba: 'reposicao' }" [class.active]="abaEstoqueAtiva('reposicao')" (click)="aoClicarItemEstoque()">Reposi&ccedil;&atilde;o</a>
+              <a routerLink="/estoque" [queryParams]="{ aba: 'garantia' }" [class.active]="abaEstoqueAtiva('garantia')" (click)="aoClicarItemEstoque()">Garantia</a>
+              <a *ngIf="appAuth.isAdmin()" routerLink="/estoque" [queryParams]="{ aba: 'financeiro' }" [class.active]="abaEstoqueAtiva('financeiro')" (click)="aoClicarItemEstoque()">Investimento</a>
+              <a routerLink="/estoque/relatorios" routerLinkActive="active" (click)="aoClicarItemEstoque()">Relat&oacute;rios</a>
+              <a routerLink="/estoque/lotes-vencendo" routerLinkActive="active" (click)="aoClicarItemEstoque()">Lotes a vencer</a>
+              <a routerLink="/estoque/lotes-retorno" routerLinkActive="active" (click)="aoClicarItemEstoque()">Lotes baixados</a>
+              <a routerLink="/estoque/analise-retorno" routerLinkActive="active" (click)="aoClicarItemEstoque()">An&aacute;lise de retorno</a>
+              <a routerLink="/consulta-produtos" routerLinkActive="active" (click)="aoClicarItemEstoque()">Consulta de capinhas</a>
+              <a routerLink="/consulta-telas" routerLinkActive="active" (click)="aoClicarItemEstoque()">Consulta telas</a>
+            </div>
+          </div>
           <a routerLink="/orcamentos" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Or&ccedil;amentos</a>
-          <a routerLink="/consulta-produtos" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Consulta estoque</a>
-          <a routerLink="/consulta-telas" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Consulta telas</a>
           <a routerLink="/calculo-juros" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Cálculo de juros</a>
-          <a routerLink="/contratos" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Contratos</a>
+          <a routerLink="/contratos" [class.active]="rotaContratosOperacaoAtiva" (click)="fecharMenuSeEstreito()">Contratos</a>
           <div
             class="nav-grupo"
             [class.aberto]="submenuCelularesAberto"
@@ -115,21 +143,58 @@ const SIDEBAR_AUTO_FECHAR_ATE = 1400;
               <a routerLink="/vendas-celulares/consultar-desconto" routerLinkActive="active" (click)="aoClicarItemCelulares()">Consultar Cliente Desconto</a>
             </div>
           </div>
-          <a routerLink="/clientes" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Clientes</a>
           <a *ngIf="appAuth.isAdmin()" routerLink="/historico-alteracoes" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Hist&oacute;rico de altera&ccedil;&otilde;es</a>
-          <div class="nav-section-label">Cadastros</div>
-          <a routerLink="/pecas" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Pe&ccedil;as</a>
-          <a routerLink="/categorias-peca" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Categorias de pe&ccedil;as</a>
-          <a routerLink="/modelos" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Modelos</a>
-          <a *ngIf="appAuth.isAdmin()" routerLink="/tecnicos" routerLinkActive="active" (click)="fecharMenuSeEstreito()">T&eacute;cnicos</a>
-          <a *ngIf="appAuth.isAdmin()" routerLink="/usuarios" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Usu&aacute;rios</a>
-          <a *ngIf="appAuth.isAdmin()" routerLink="/ponto" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Ponto</a>
-          <div class="nav-section-label" *ngIf="appAuth.isAdmin()">Configura&ccedil;&otilde;es</div>
-          <a *ngIf="appAuth.isAdmin()" routerLink="/contratos" [queryParams]="{ aba: 'modelos' }" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Contratos e termos</a>
-          <a *ngIf="appAuth.isAdmin()" routerLink="/configuracoes/impressao-os" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Impress&atilde;o da OS</a>
-          <a *ngIf="appAuth.isAdmin()" routerLink="/configuracoes/acrescimo-estoque" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Acr&eacute;scimo estoque</a>
-          <a *ngIf="appAuth.isAdmin()" routerLink="/configuracoes/paymobi" routerLinkActive="active" (click)="fecharMenuSeEstreito()">PayMobi</a>
-          <a *ngIf="appAuth.isAdmin()" routerLink="/configuracoes/bling" routerLinkActive="active" (click)="fecharMenuSeEstreito()">Bling</a>
+          <div
+            class="nav-grupo"
+            [class.aberto]="submenuCadastroAberto"
+            [class.ativo]="rotaCadastroAtiva"
+            (click)="$event.stopPropagation()"
+          >
+            <button
+              type="button"
+              class="nav-grupo-btn"
+              [class.active]="rotaCadastroAtiva"
+              [attr.aria-expanded]="submenuCadastroAberto"
+              (click)="alternarSubmenuCadastro($event)"
+            >
+              Cadastro
+              <span class="nav-grupo-seta" aria-hidden="true"></span>
+            </button>
+            <div class="nav-submenu" *ngIf="submenuCadastroAberto">
+              <a routerLink="/clientes" routerLinkActive="active" (click)="aoClicarItemCadastro()">Clientes</a>
+              <a routerLink="/pecas" routerLinkActive="active" (click)="aoClicarItemCadastro()">Pe&ccedil;as</a>
+              <a routerLink="/categorias-peca" routerLinkActive="active" (click)="aoClicarItemCadastro()">Categorias de pe&ccedil;as</a>
+              <a routerLink="/modelos" routerLinkActive="active" (click)="aoClicarItemCadastro()">Modelos</a>
+              <a *ngIf="appAuth.isAdmin()" routerLink="/tecnicos" routerLinkActive="active" (click)="aoClicarItemCadastro()">T&eacute;cnicos</a>
+              <a *ngIf="appAuth.isAdmin()" routerLink="/usuarios" routerLinkActive="active" (click)="aoClicarItemCadastro()">Usu&aacute;rios</a>
+              <a *ngIf="appAuth.isAdmin()" routerLink="/ponto" routerLinkActive="active" (click)="aoClicarItemCadastro()">Ponto</a>
+            </div>
+          </div>
+          <div
+            *ngIf="appAuth.isAdmin()"
+            class="nav-grupo"
+            [class.aberto]="submenuConfigAberto"
+            [class.ativo]="rotaConfigAtiva"
+            (click)="$event.stopPropagation()"
+          >
+            <button
+              type="button"
+              class="nav-grupo-btn"
+              [class.active]="rotaConfigAtiva"
+              [attr.aria-expanded]="submenuConfigAberto"
+              (click)="alternarSubmenuConfig($event)"
+            >
+              Configura&ccedil;&otilde;es
+              <span class="nav-grupo-seta" aria-hidden="true"></span>
+            </button>
+            <div class="nav-submenu" *ngIf="submenuConfigAberto">
+              <a routerLink="/contratos" [queryParams]="{ aba: 'modelos' }" [class.active]="rotaContratosConfigAtiva" (click)="aoClicarItemConfig()">Contratos e termos</a>
+              <a routerLink="/configuracoes/impressao-os" routerLinkActive="active" (click)="aoClicarItemConfig()">Impress&atilde;o da OS</a>
+              <a routerLink="/configuracoes/acrescimo-estoque" routerLinkActive="active" (click)="aoClicarItemConfig()">Acr&eacute;scimo estoque</a>
+              <a routerLink="/configuracoes/paymobi" routerLinkActive="active" (click)="aoClicarItemConfig()">PayMobi</a>
+              <a routerLink="/configuracoes/bling" routerLinkActive="active" (click)="aoClicarItemConfig()">Bling</a>
+            </div>
+          </div>
         </nav>
       </aside>
 
@@ -233,6 +298,9 @@ export class AppShell implements OnInit {
   submenuCelularesAberto = false;
   submenuPrecificacaoAberto = false;
   submenuComissoesAberto = false;
+  submenuEstoqueAberto = false;
+  submenuCadastroAberto = false;
+  submenuConfigAberto = false;
   readonly matchOsLista = {
     paths: 'subset' as const,
     queryParams: 'ignored' as const,
@@ -260,29 +328,94 @@ export class AppShell implements OnInit {
   }
 
   get rotaComissoesAtiva(): boolean {
-    const u = this.router.url.split('?')[0];
+    const u = this.caminhoAtual();
     return u === '/comissoes' || u.startsWith('/comissoes/');
+  }
+
+  get rotaEstoqueAtiva(): boolean {
+    const u = this.caminhoAtual();
+    return u === '/estoque'
+      || u.startsWith('/estoque/')
+      || u === '/consulta-produtos'
+      || u === '/consulta-telas';
+  }
+
+  get rotaCadastroAtiva(): boolean {
+    const u = this.caminhoAtual();
+    return ['/clientes', '/pecas', '/categorias-peca', '/modelos', '/tecnicos', '/usuarios', '/ponto']
+      .some(rota => u === rota || u.startsWith(rota + '/'));
+  }
+
+  get rotaConfigAtiva(): boolean {
+    return this.caminhoAtual().startsWith('/configuracoes') || this.rotaContratosConfigAtiva;
+  }
+
+  get rotaContratosOperacaoAtiva(): boolean {
+    if (this.caminhoAtual() !== '/contratos') return false;
+    const aba = this.consultaAtual().get('aba');
+    return !aba || aba === 'emitir';
+  }
+
+  get rotaContratosConfigAtiva(): boolean {
+    if (this.caminhoAtual() !== '/contratos') return false;
+    const aba = this.consultaAtual().get('aba');
+    return aba === 'modelos' || aba === 'variaveis';
+  }
+
+  abaEstoqueAtiva(aba: string): boolean {
+    if (this.caminhoAtual() !== '/estoque') return false;
+    return (this.consultaAtual().get('aba') || 'estoque') === aba;
   }
 
   alternarSubmenuCelulares(ev: Event): void {
     ev.preventDefault();
     ev.stopPropagation();
-    this.submenuCelularesAberto = !this.submenuCelularesAberto;
-    if (this.submenuCelularesAberto) this.submenuComissoesAberto = false;
+    const abrir = !this.submenuCelularesAberto;
+    this.fecharSubmenus();
+    this.submenuCelularesAberto = abrir;
   }
 
   alternarSubmenuPrecificacao(ev: Event): void {
     ev.preventDefault();
     ev.stopPropagation();
-    this.submenuPrecificacaoAberto = !this.submenuPrecificacaoAberto;
-    this.submenuCelularesAberto = true;
+    const abrir = !this.submenuPrecificacaoAberto;
+    this.fecharSubmenus();
+    if (abrir) {
+      this.submenuCelularesAberto = true;
+      this.submenuPrecificacaoAberto = true;
+    }
   }
 
   alternarSubmenuComissoes(ev: Event): void {
     ev.preventDefault();
     ev.stopPropagation();
-    this.submenuComissoesAberto = !this.submenuComissoesAberto;
-    if (this.submenuComissoesAberto) this.submenuCelularesAberto = false;
+    const abrir = !this.submenuComissoesAberto;
+    this.fecharSubmenus();
+    this.submenuComissoesAberto = abrir;
+  }
+
+  alternarSubmenuEstoque(ev: Event): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const abrir = !this.submenuEstoqueAberto;
+    this.fecharSubmenus();
+    this.submenuEstoqueAberto = abrir;
+  }
+
+  alternarSubmenuCadastro(ev: Event): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const abrir = !this.submenuCadastroAberto;
+    this.fecharSubmenus();
+    this.submenuCadastroAberto = abrir;
+  }
+
+  alternarSubmenuConfig(ev: Event): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const abrir = !this.submenuConfigAberto;
+    this.fecharSubmenus();
+    this.submenuConfigAberto = abrir;
   }
 
   aoClicarItemComissoes(): void {
@@ -293,21 +426,49 @@ export class AppShell implements OnInit {
     this.fecharMenuSeEstreito();
   }
 
+  aoClicarItemEstoque(): void {
+    this.fecharMenuSeEstreito();
+  }
+
+  aoClicarItemCadastro(): void {
+    this.fecharMenuSeEstreito();
+  }
+
+  aoClicarItemConfig(): void {
+    this.fecharMenuSeEstreito();
+  }
+
   @HostListener('document:click')
   fecharSubmenusFora(): void {
-    this.submenuCelularesAberto = false;
-    this.submenuPrecificacaoAberto = false;
-    this.submenuComissoesAberto = false;
+    this.fecharSubmenus();
   }
 
   ngOnInit(): void {
     this.menuAberto = this.lerPreferenciaInicial();
     this.submenuComissoesAberto = this.rotaComissoesAtiva;
-    if (this.rotaPrecificacaoAtiva) {
-      this.submenuCelularesAberto = true;
-      this.submenuPrecificacaoAberto = true;
-    }
+    this.submenuEstoqueAberto = this.rotaEstoqueAtiva;
+    this.submenuCadastroAberto = this.rotaCadastroAtiva;
+    this.submenuConfigAberto = this.rotaConfigAtiva;
+    if (this.rotaCelularesAtiva) this.submenuCelularesAberto = true;
+    if (this.rotaPrecificacaoAtiva) this.submenuPrecificacaoAberto = true;
     this.categoriasPeca.listar().subscribe();
+  }
+
+  private caminhoAtual(): string {
+    return this.router.url.split('?')[0];
+  }
+
+  private consultaAtual(): URLSearchParams {
+    return new URLSearchParams(this.router.url.split('?')[1] || '');
+  }
+
+  private fecharSubmenus(): void {
+    this.submenuCelularesAberto = false;
+    this.submenuPrecificacaoAberto = false;
+    this.submenuComissoesAberto = false;
+    this.submenuEstoqueAberto = false;
+    this.submenuCadastroAberto = false;
+    this.submenuConfigAberto = false;
   }
 
   alternarMenu(): void {
