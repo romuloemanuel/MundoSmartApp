@@ -41,6 +41,15 @@ public interface IEstoqueLoteService
     /// <summary>Cria lote a partir do estoque informado no cadastro da peça, se ainda não houver saldo em lotes.</summary>
     Task GarantirLoteCatalogoAsync(string pecaId);
     /// <summary>
+    /// Iguala o saldo da peça (ou de uma cor) à quantidade contada no inventário.
+    /// A assistência continua livre: só grava o movimento deste ajuste.
+    /// </summary>
+    Task AjustarSaldoInventarioAsync(string pecaId, string? cor, int quantidadeAlvo, string observacao);
+    /// <summary>Soma uma unidade num lote já existente e sincroniza o saldo da peça.</summary>
+    Task IncluirUnidadeLoteAsync(string loteId, string observacao);
+    /// <summary>Tira uma unidade de um lote específico e grava a saída, com a OS quando houver.</summary>
+    Task ConsumirUnidadeLoteAsync(string loteId, string observacao, long? osBlingId, string? osNumero);
+    /// <summary>
     /// Recalcula quantidade total e por cor (tampa/vidro) a partir do saldo real dos lotes.
     /// </summary>
     Task RecalcularSaldosPorCorAsync();
@@ -1699,6 +1708,179 @@ public class EstoqueLoteService : IEstoqueLoteService
             Data = agora,
             CriadoEm = agora,
         });
+    }
+
+    public async Task AjustarSaldoInventarioAsync(string pecaId, string? cor, int quantidadeAlvo, string observacao)
+    {
+        if (string.IsNullOrWhiteSpace(pecaId))
+            throw new ArgumentException("Peça é obrigatória.");
+        if (quantidadeAlvo < 0)
+            throw new ArgumentException("Quantidade não pode ser negativa.");
+
+        var peca = await _pecasRepo.ObterPorIdAsync(pecaId);
+        if (peca is null) throw new ArgumentException("Peça não encontrada.");
+
+        var corAlvo = string.IsNullOrWhiteSpace(cor) ? null : cor.Trim();
+        var lotes = await _lotes.Find(Builders<LoteEstoque>.Filter.Eq(x => x.PecaId, pecaId)).ToListAsync();
+        var atuais = lotes.Where(l => l.QuantidadeRestante > 0 && LoteDaCor(l, corAlvo)).ToList();
+        if (corAlvo is not null && atuais.Count == 0)
+            atuais = lotes.Where(l => l.QuantidadeRestante > 0 && string.IsNullOrWhiteSpace(l.Cor)).ToList();
+
+        var atual = atuais.Sum(l => l.QuantidadeRestante);
+        var agora = HorarioBrasil.Agora;
+        var texto = string.IsNullOrWhiteSpace(observacao) ? "Ajuste do inventário" : observacao.Trim();
+
+        if (atual < quantidadeAlvo)
+        {
+            var delta = quantidadeAlvo - atual;
+            var lote = new LoteEstoque
+            {
+                PedidoCompraId = "inventario",
+                NumeroPedido = "INVENTARIO",
+                Fornecedor = "Inventário",
+                PecaId = peca.Id!,
+                PecaNome = peca.Nome,
+                MarcaPeca = peca.MarcaPeca,
+                Cor = corAlvo,
+                QuantidadeInicial = delta,
+                QuantidadeRestante = delta,
+                CustoUnitario = 0,
+                GarantiaMeses = 12,
+                DataEntrada = agora,
+                CriadoEm = agora,
+            };
+            await _lotes.InsertOneAsync(lote);
+            await GravarMovimentoInventarioAsync(peca, lote, "entrada", delta, texto, agora);
+        }
+        else if (atual > quantidadeAlvo)
+        {
+            var falta = atual - quantidadeAlvo;
+            foreach (var lote in atuais.OrderBy(l => l.DataEntrada).ThenBy(l => l.CriadoEm))
+            {
+                if (falta <= 0) break;
+                var baixa = Math.Min(lote.QuantidadeRestante, falta);
+                lote.QuantidadeRestante -= baixa;
+                falta -= baixa;
+                await _lotes.ReplaceOneAsync(x => x.Id == lote.Id, lote);
+                await GravarMovimentoInventarioAsync(peca, lote, "saida", baixa, texto, agora);
+            }
+        }
+
+        await SincronizarQuantidadePecaAsync(peca.Id!);
+        if (corAlvo is not null)
+            await EspelharCorNosModelosAsync(peca.Id!, corAlvo, quantidadeAlvo);
+    }
+
+    private static bool LoteDaCor(LoteEstoque lote, string? cor)
+    {
+        if (cor is null) return true;
+        return string.Equals(lote.Cor?.Trim(), cor, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task GravarMovimentoInventarioAsync(
+        PecaEstoque peca, LoteEstoque lote, string tipo, int quantidade, string observacao, DateTime agora)
+    {
+        await _movimentacoes.InsertOneAsync(new MovimentacaoEstoque
+        {
+            Tipo = tipo,
+            PecaId = peca.Id!,
+            PecaNome = peca.Nome,
+            MarcaPeca = peca.MarcaPeca,
+            ModeloId = lote.ModeloId,
+            ModeloNome = lote.ModeloNome,
+            LoteId = lote.Id,
+            NumeroPedido = lote.NumeroPedido,
+            Quantidade = quantidade,
+            CustoUnitario = lote.CustoUnitario,
+            Observacao = observacao,
+            Data = agora,
+            CriadoEm = agora,
+        });
+    }
+
+    public async Task IncluirUnidadeLoteAsync(string loteId, string observacao)
+    {
+        var lote = await ObterLoteComSaldoAsync(loteId, exigirSaldo: false);
+        lote.QuantidadeRestante += 1;
+        await _lotes.ReplaceOneAsync(x => x.Id == lote.Id, lote);
+        var peca = await _pecasRepo.ObterPorIdAsync(lote.PecaId)
+            ?? throw new ArgumentException("Peça não encontrada.");
+        await GravarMovimentoInventarioAsync(peca, lote, "entrada", 1, observacao, HorarioBrasil.Agora);
+        await SincronizarQuantidadePecaAsync(lote.PecaId);
+        await EspelharCorDoLoteAsync(lote);
+    }
+
+    public async Task ConsumirUnidadeLoteAsync(string loteId, string observacao, long? osBlingId, string? osNumero)
+    {
+        var lote = await ObterLoteComSaldoAsync(loteId, exigirSaldo: true);
+        lote.QuantidadeRestante -= 1;
+        await _lotes.ReplaceOneAsync(x => x.Id == lote.Id, lote);
+        var peca = await _pecasRepo.ObterPorIdAsync(lote.PecaId)
+            ?? throw new ArgumentException("Peça não encontrada.");
+        var agora = HorarioBrasil.Agora;
+        await _movimentacoes.InsertOneAsync(new MovimentacaoEstoque
+        {
+            Tipo = "saida",
+            PecaId = peca.Id!,
+            PecaNome = peca.Nome,
+            MarcaPeca = lote.MarcaPeca,
+            ModeloId = lote.ModeloId,
+            ModeloNome = lote.ModeloNome,
+            Cor = lote.Cor,
+            LoteId = lote.Id,
+            NumeroPedido = lote.NumeroPedido,
+            Quantidade = 1,
+            CustoUnitario = lote.CustoUnitario,
+            OsBlingId = osBlingId,
+            OsNumero = osNumero,
+            Observacao = observacao,
+            Data = agora,
+            CriadoEm = agora,
+        });
+        await SincronizarQuantidadePecaAsync(lote.PecaId);
+        await EspelharCorDoLoteAsync(lote);
+    }
+
+    private async Task EspelharCorDoLoteAsync(LoteEstoque lote)
+    {
+        var cor = lote.Cor?.Trim();
+        if (string.IsNullOrWhiteSpace(cor)) return;
+        var filtro = Builders<LoteEstoque>.Filter.Eq(x => x.PecaId, lote.PecaId);
+        var todos = await _lotes.Find(filtro).ToListAsync();
+        var saldo = todos
+            .Where(l => string.Equals(l.Cor?.Trim(), cor, StringComparison.OrdinalIgnoreCase))
+            .Sum(l => l.QuantidadeRestante);
+        await EspelharCorNosModelosAsync(lote.PecaId, cor, saldo);
+    }
+
+    private async Task<LoteEstoque> ObterLoteComSaldoAsync(string loteId, bool exigirSaldo)
+    {
+        if (string.IsNullOrWhiteSpace(loteId))
+            throw new ArgumentException("Lote é obrigatório.");
+        var lote = await _lotes.Find(x => x.Id == loteId).FirstOrDefaultAsync()
+            ?? throw new ArgumentException("Lote não encontrado.");
+        if (exigirSaldo && lote.QuantidadeRestante <= 0)
+            throw new ArgumentException("Esse lote já está zerado.");
+        return lote;
+    }
+
+    private async Task EspelharCorNosModelosAsync(string pecaId, string cor, int quantidade)
+    {
+        var peca = await _pecas.Find(x => x.Id == pecaId).FirstOrDefaultAsync();
+        if (peca is null) return;
+        foreach (var modelo in peca.ModelosCompativeis ?? [])
+        {
+            modelo.Cores ??= [];
+            var existente = modelo.Cores.FirstOrDefault(c =>
+                string.Equals(c.Cor?.Trim(), cor, StringComparison.OrdinalIgnoreCase));
+            if (existente is null)
+                modelo.Cores.Add(new CorEstoqueModelo { Cor = cor, Quantidade = quantidade });
+            else
+                existente.Quantidade = quantidade;
+        }
+        peca.AtualizadoEm = HorarioBrasil.Agora;
+        await _pecas.ReplaceOneAsync(x => x.Id == pecaId, peca);
+        _pecasRepo.InvalidarCacheReferencia();
     }
 
     /// <summary>

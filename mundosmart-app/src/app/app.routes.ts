@@ -261,6 +261,12 @@ export const routes: Routes = [
           ),
         title: 'Consultar Cliente Desconto',
       },
+      {
+        path: 'estoque/inventario',
+        loadComponent: () =>
+          import('./pages/estoque/inventario/inventario').then(m => m.InventarioPage),
+        title: 'Inventário',
+      },
       { path: 'estoque', component: EstoquePage },
       { path: 'estoque/lotes-retorno', component: LotesRetornoPage },
       { path: 'estoque/analise-retorno', component: AnaliseRetornoPage },

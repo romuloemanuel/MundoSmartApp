@@ -74,16 +74,8 @@ const SIDEBAR_AUTO_FECHAR_ATE = 1400;
               <span class="nav-grupo-seta" aria-hidden="true"></span>
             </button>
             <div class="nav-submenu" *ngIf="submenuEstoqueAberto">
-              <a routerLink="/estoque" [queryParams]="{ aba: 'estoque' }" [class.active]="abaEstoqueAtiva('estoque')" (click)="aoClicarItemEstoque()">Pe&ccedil;as e saldo</a>
-              <a routerLink="/estoque" [queryParams]="{ aba: 'pedidos' }" [class.active]="abaEstoqueAtiva('pedidos')" (click)="aoClicarItemEstoque()">Pedidos</a>
-              <a routerLink="/estoque" [queryParams]="{ aba: 'saidas' }" [class.active]="abaEstoqueAtiva('saidas')" (click)="aoClicarItemEstoque()">Sa&iacute;das</a>
-              <a routerLink="/estoque" [queryParams]="{ aba: 'reposicao' }" [class.active]="abaEstoqueAtiva('reposicao')" (click)="aoClicarItemEstoque()">Reposi&ccedil;&atilde;o</a>
-              <a routerLink="/estoque" [queryParams]="{ aba: 'garantia' }" [class.active]="abaEstoqueAtiva('garantia')" (click)="aoClicarItemEstoque()">Garantia</a>
-              <a *ngIf="appAuth.isAdmin()" routerLink="/estoque" [queryParams]="{ aba: 'financeiro' }" [class.active]="abaEstoqueAtiva('financeiro')" (click)="aoClicarItemEstoque()">Investimento</a>
-              <a routerLink="/estoque/relatorios" routerLinkActive="active" (click)="aoClicarItemEstoque()">Relat&oacute;rios</a>
-              <a routerLink="/estoque/lotes-vencendo" routerLinkActive="active" (click)="aoClicarItemEstoque()">Lotes a vencer</a>
-              <a routerLink="/estoque/lotes-retorno" routerLinkActive="active" (click)="aoClicarItemEstoque()">Lotes baixados</a>
-              <a routerLink="/estoque/analise-retorno" routerLinkActive="active" (click)="aoClicarItemEstoque()">An&aacute;lise de retorno</a>
+              <a routerLink="/estoque" [class.active]="pecasEstoqueAtiva" (click)="aoClicarItemEstoque()">Pe&ccedil;as e estoque</a>
+              <a routerLink="/estoque/inventario" routerLinkActive="active" (click)="aoClicarItemEstoque()">Invent&aacute;rio</a>
               <a routerLink="/consulta-produtos" routerLinkActive="active" (click)="aoClicarItemEstoque()">Consulta de capinhas</a>
               <a routerLink="/consulta-telas" routerLinkActive="active" (click)="aoClicarItemEstoque()">Consulta telas</a>
             </div>
@@ -362,9 +354,9 @@ export class AppShell implements OnInit {
     return aba === 'modelos' || aba === 'variaveis';
   }
 
-  abaEstoqueAtiva(aba: string): boolean {
-    if (this.caminhoAtual() !== '/estoque') return false;
-    return (this.consultaAtual().get('aba') || 'estoque') === aba;
+  get pecasEstoqueAtiva(): boolean {
+    const u = this.caminhoAtual();
+    return u === '/estoque' || (u.startsWith('/estoque/') && !u.startsWith('/estoque/inventario'));
   }
 
   alternarSubmenuCelulares(ev: Event): void {

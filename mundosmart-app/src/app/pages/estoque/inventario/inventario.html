@@ -1,0 +1,616 @@
+<div class="inventario page" [class.largo]="mostrandoAcompanhamento || naLista || !!contagem?.baterias">
+  <header class="topo">
+    <div>
+      <h1>Inventário</h1>
+      <p *ngIf="!naLista && painel?.aberto as inv">{{ inv.nome }} · {{ inv.abertoEm }}</p>
+    </div>
+    <div class="topo-acao" *ngIf="naLista && painel?.admin">
+      <ng-container *ngIf="formAbrir && !painel?.aberto; else botaoAbrir">
+        <input class="campo-nome" [(ngModel)]="nomeNovo" />
+        <button type="button" (click)="abrir()" [disabled]="salvando">{{ salvando ? 'Abrindo' : 'Abrir' }}</button>
+        <button type="button" class="link" (click)="formAbrir = false">Cancelar</button>
+      </ng-container>
+      <ng-template #botaoAbrir>
+        <button type="button" (click)="formAbrir = true" [disabled]="!!painel?.aberto" [title]="painel?.aberto ? 'Já existe um inventário aberto.' : ''">Abrir inventário</button>
+      </ng-template>
+    </div>
+  </header>
+
+  <p class="erro" *ngIf="erroGeral">{{ erroGeral }}</p>
+  <p *ngIf="carregando">Carregando.</p>
+
+  <ng-container *ngIf="!carregando">
+  <ng-container *ngIf="painel as p">
+    <section class="painel" *ngIf="naLista">
+      <table class="data-grid">
+        <thead>
+          <tr>
+            <th>Inventário</th>
+            <th>Situação</th>
+            <th>Aberto em</th>
+            <th>Finalizado em</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="p.aberto as aberto">
+            <td>
+              <strong>{{ aberto.nome }}</strong>
+              <div class="sistema" *ngIf="p.progresso as prog">{{ prog.fechadas }} de {{ prog.total }} etapas</div>
+            </td>
+            <td>Aberto</td>
+            <td>{{ aberto.abertoEm }}</td>
+            <td>—</td>
+            <td><button type="button" (click)="entrarAberto()">Entrar</button></td>
+          </tr>
+          <tr *ngFor="let inv of p.finalizados">
+            <td><strong>{{ inv.nome }}</strong></td>
+            <td>Finalizado</td>
+            <td>{{ inv.abertoEm || '—' }}</td>
+            <td>{{ inv.finalizadoEm || '—' }}<span *ngIf="inv.finalizadoPor"> · {{ inv.finalizadoPor }}</span></td>
+            <td><button *ngIf="p.admin" type="button" (click)="verFinalizado(inv.id)">Ver</button></td>
+          </tr>
+          <tr *ngIf="!p.aberto && !p.finalizados.length">
+            <td colspan="5">Nenhum inventário.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <ng-container *ngIf="!naLista && p.aberto as inv">
+      <button type="button" class="link" (click)="carregar()">Voltar</button>
+
+      <nav class="abas" *ngIf="p.admin && inv.status === 'aberto'">
+        <button type="button" [class.ativa]="aba === 'contar'" (click)="aba = 'contar'">Contar</button>
+        <button type="button" [class.ativa]="aba === 'acompanhamento'" (click)="aba = 'acompanhamento'">Acompanhamento</button>
+      </nav>
+
+      <section class="painel" *ngIf="aba === 'contar' && inv.status === 'aberto'">
+        <ng-container *ngIf="contagem as c; else semEtapa">
+          <div class="cabecalho-conta">
+            <strong>{{ c.titulo }}</strong>
+            <span *ngIf="c.fase === 'contando'">{{ textoFaltam(c.faltam) }}</span>
+          </div>
+          <p class="aviso" *ngIf="aviso">{{ aviso }}</p>
+          <p class="erro" *ngIf="erroSalvar">{{ erroSalvar }}</p>
+
+          <ng-container *ngIf="c.fase === 'contando' && c.baterias">
+            <div class="filtros-bar">
+              <input
+                class="filtro-wide"
+                type="search"
+                [(ngModel)]="filtroGradeTexto"
+                (ngModelChange)="gridGrade.reset()"
+                placeholder="Peça, fornecedor ou modelo"
+              />
+              <select [(ngModel)]="filtroGradeModelo" (ngModelChange)="gridGrade.reset()">
+                <option value="">Modelo (todos)</option>
+                <option *ngFor="let modelo of modelosGrade" [value]="modelo">{{ modelo }}</option>
+              </select>
+              <button type="button" class="btn-limpar" *ngIf="filtrosGradeAtivos" (click)="limparFiltroGrade()">Limpar</button>
+            </div>
+            <app-grid-paginator
+              *ngIf="pecasFiltradas.length"
+              [total]="pecasFiltradas.length"
+              [page]="gridGrade.page"
+              [pageSize]="gridGrade.pageSize"
+              (pageChange)="gridGrade.onPageChange($event)"
+              (pageSizeChange)="gridGrade.onPageSizeChange($event)"
+            />
+            <p class="sistema" *ngIf="gradeModelos.length && !pecasFiltradas.length">Nenhuma peça com esse filtro.</p>
+            <table class="data-grid grade-tabela" *ngIf="pecasPagina.length">
+              <thead>
+                <tr>
+                  <th>
+                    <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaGrade('peca')" (click)="ordenarGrade('peca')">
+                      Peça <span class="grid-sort-icon">{{ iconeOrdenacaoGrade('peca') }}</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaGrade('fornecedor')" (click)="ordenarGrade('fornecedor')">
+                      Fornecedor <span class="grid-sort-icon">{{ iconeOrdenacaoGrade('fornecedor') }}</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaGrade('modelo')" (click)="ordenarGrade('modelo')">
+                      Modelos <span class="grid-sort-icon">{{ iconeOrdenacaoGrade('modelo') }}</span>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaGrade('estoque')" (click)="ordenarGrade('estoque')">
+                      Em estoque <span class="grid-sort-icon">{{ iconeOrdenacaoGrade('estoque') }}</span>
+                    </button>
+                  </th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let linha of pecasPagina; trackBy: linhaGrade">
+                    <td>
+                      <strong>{{ linha.tipo.rotulo }}</strong>
+                      <div class="sistema" *ngIf="linha.tipo.lotes.length">
+                        {{ lotesConferidosDa(linha.tipo) }} de {{ linha.tipo.lotes.length }} lotes
+                      </div>
+                      <div class="sistema" *ngIf="linha.tipo.feito">
+                        Contada: {{ linha.tipo.encontrada }}
+                        <span *ngIf="linha.tipo.diferenca"> · Alterada</span>
+                      </div>
+                    </td>
+                    <td>{{ fornecedorGrade(linha.tipo) || '—' }}</td>
+                    <td>{{ linha.modelo }}</td>
+                    <td>{{ linha.tipo.total }}</td>
+                    <td>
+                      <button type="button" (click)="alternarLinha(linha.tipo.itemId)" [disabled]="!linha.tipo.lotes.length">
+                        Ver lotes
+                      </button>
+                    </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <app-item-pedido-lote-modal
+              [aberto]="!!tipoAberto"
+              [titulo]="tituloLotes"
+              [salvando]="salvando"
+              [largo]="true"
+              (fechar)="fecharLotes()"
+            >
+            <p class="sistema" *ngIf="lotesDaEtapa.length">
+              Conferidos {{ lotesConferidos }} de {{ lotesDaEtapa.length }} lotes, inclusive os que estão zerados. O próximo fica abaixo. Avançar só libera quando todos estiverem com o check.
+            </p>
+            <p class="erro" *ngIf="erroSalvar">{{ erroSalvar }}</p>
+            <ng-container *ngFor="let tipo of tiposNaModal; let i = index">
+              <h3 class="lote-seguinte" [class.lote-primeiro]="i === 0">{{ tipo.rotulo }}</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pedido</th>
+                    <th>Fornecedor</th>
+                    <th>Marca</th>
+                    <th>Modelo</th>
+                    <th>Cor</th>
+                    <th>Saldo</th>
+                    <th>Custo un.</th>
+                    <th>Entrada</th>
+                    <th>Garantia até</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <ng-container *ngFor="let lote of tipo.lotes">
+                    <tr>
+                      <td>{{ lote.pedido || '—' }}</td>
+                      <td>{{ lote.fornecedor || '—' }}</td>
+                      <td>{{ lote.marca || '—' }}</td>
+                      <td>{{ lote.modelo || '—' }}</td>
+                      <td>{{ lote.cor || '—' }}</td>
+                      <td>{{ lote.restante }} / {{ lote.inicial }}</td>
+                      <td>{{ moeda(lote.custo) }}</td>
+                      <td>{{ lote.entrada || '—' }}</td>
+                      <td>{{ lote.garantiaAte || '—' }}</td>
+                      <td class="acoes-lote">
+                        <button
+                          type="button"
+                          class="lote-check"
+                          [class.lote-check-ok]="lote.validado"
+                          [disabled]="salvando || lote.validado"
+                          [attr.aria-pressed]="lote.validado"
+                          [attr.aria-label]="lote.validado ? 'Lote confirmado' : 'Concordo que este lote está certo'"
+                          [title]="lote.validado ? 'Lote confirmado' : 'Clique para concordar que este lote está certo'"
+                          (click)="marcarOk(lote, tipo.itemId)"
+                        >✓</button>
+                        <button type="button" (click)="abrirEdicaoLote(lote.id, tipo.itemId)" [disabled]="salvando">Editar</button>
+                      </td>
+                    </tr>
+                  </ng-container>
+                </tbody>
+              </table>
+              <div class="edicao-lote" *ngIf="edicaoDoTipo(tipo) as lote">
+                <p>Saldo deste lote: <strong>{{ lote.restante }}</strong></p>
+                <button type="button" class="incluir" (click)="incluirLote(lote.id, tipo.itemId)" [disabled]="salvando">Incluir 1 unidade neste lote</button>
+                <button type="button" class="secundario" *ngIf="!querDiminuir" (click)="decidirDiminuir()" [disabled]="salvando || lote.restante <= 0">Diminuir 1</button>
+                <ng-container *ngIf="querDiminuir">
+                  <p class="sistema">Se essa unidade ficou numa OS, visualize a lista e marque a linha. Diminuir 1 tira do lote e, com a linha marcada, coloca nela.</p>
+                  <button type="button" (click)="visualizarOs(lote.id, tipo.itemId)" [disabled]="salvando || osCarregando">Visualizar</button>
+                  <p class="sistema" *ngIf="osEscolhida as escolhida">OS {{ escolhida.numero }} marcada.</p>
+                  <button type="button" class="secundario" (click)="diminuirUm()" [disabled]="salvando || lote.restante <= 0">Diminuir 1</button>
+                </ng-container>
+              </div>
+            </ng-container>
+            <div class="grade-confirma">
+              <button type="button" (click)="avancar()" [disabled]="salvando || !podeAvancar" [title]="podeAvancar ? 'Todos os lotes conferidos' : 'Faltam ' + (lotesDaEtapa.length - lotesConferidos) + ' lotes'">Avançar</button>
+            </div>
+            </app-item-pedido-lote-modal>
+
+            <app-item-pedido-lote-modal
+              [aberto]="gradeOsVisivel"
+              [acima]="true"
+              [largo]="true"
+              [salvando]="salvando"
+              titulo="Ordens de serviço"
+              (fechar)="fecharGradeOs()"
+            >
+              <div class="os-painel page">
+                <p class="sistema" *ngIf="osCarregando">Abrindo as OS.</p>
+                <p class="sistema" *ngIf="!osCarregando && osLista.length === 0">Nenhuma OS aberta deste aparelho está sem essa peça.</p>
+                <ng-container *ngIf="!osCarregando && osLista.length">
+                  <div class="filtros-bar">
+                    <input
+                      class="filtro-wide"
+                      type="search"
+                      [(ngModel)]="filtroOsTexto"
+                      (ngModelChange)="gridOs.reset()"
+                      placeholder="Nº, cliente, modelo, peça ou IMEI"
+                    />
+                    <select [(ngModel)]="filtroOsSituacao" (ngModelChange)="gridOs.reset()">
+                      <option value="">Situação (todas)</option>
+                      <option *ngFor="let s of situacoesOs" [value]="s">{{ s }}</option>
+                    </select>
+                    <select [(ngModel)]="filtroOsTecnico" (ngModelChange)="gridOs.reset()">
+                      <option value="">Técnico (todos)</option>
+                      <option *ngFor="let t of tecnicosOs" [value]="t">{{ t }}</option>
+                    </select>
+                    <select [(ngModel)]="filtroOsPecas" (ngModelChange)="gridOs.reset()">
+                      <option value="">Peças (todas)</option>
+                      <option value="sem">Sem peça</option>
+                      <option value="com">Com peça</option>
+                    </select>
+                    <button type="button" class="btn-limpar" *ngIf="filtrosOsAtivos" (click)="limparFiltroOs()">Limpar</button>
+                  </div>
+                  <app-grid-paginator
+                    *ngIf="osFiltradas.length"
+                    [total]="osFiltradas.length"
+                    [page]="gridOs.page"
+                    [pageSize]="gridOs.pageSize"
+                    (pageChange)="gridOs.onPageChange($event)"
+                    (pageSizeChange)="gridOs.onPageSizeChange($event)"
+                  />
+                  <p class="sistema" *ngIf="!osFiltradas.length">Nenhuma OS com esse filtro.</p>
+                  <div class="os-grade-scroll" *ngIf="osPagina.length">
+                    <table class="data-grid os-grade">
+                      <thead>
+                        <tr>
+                          <th>
+                            <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaOs('numero')" (click)="ordenarOs('numero')">
+                              Nº <span class="grid-sort-icon">{{ iconeOrdenacaoOs('numero') }}</span>
+                            </button>
+                          </th>
+                          <th>
+                            <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaOs('cliente')" (click)="ordenarOs('cliente')">
+                              Cliente <span class="grid-sort-icon">{{ iconeOrdenacaoOs('cliente') }}</span>
+                            </button>
+                          </th>
+                          <th>
+                            <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaOs('modelo')" (click)="ordenarOs('modelo')">
+                              Modelo <span class="grid-sort-icon">{{ iconeOrdenacaoOs('modelo') }}</span>
+                            </button>
+                          </th>
+                          <th>
+                            <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaOs('pecas')" (click)="ordenarOs('pecas')">
+                              Peças <span class="grid-sort-icon">{{ iconeOrdenacaoOs('pecas') }}</span>
+                            </button>
+                          </th>
+                          <th>IMEI</th>
+                          <th>
+                            <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaOs('situacao')" (click)="ordenarOs('situacao')">
+                              Situação <span class="grid-sort-icon">{{ iconeOrdenacaoOs('situacao') }}</span>
+                            </button>
+                          </th>
+                          <th>
+                            <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaOs('tecnico')" (click)="ordenarOs('tecnico')">
+                              Técnico <span class="grid-sort-icon">{{ iconeOrdenacaoOs('tecnico') }}</span>
+                            </button>
+                          </th>
+                          <th>
+                            <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaOs('entrada')" (click)="ordenarOs('entrada')">
+                              Entrada <span class="grid-sort-icon">{{ iconeOrdenacaoOs('entrada') }}</span>
+                            </button>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr *ngFor="let os of osPagina" [class.os-escolhida]="osSelecionada === os.id" (click)="escolherOs(os.id)">
+                          <td>{{ os.numero }}</td>
+                          <td>{{ os.cliente || '—' }}</td>
+                          <td>{{ os.modelo || '—' }}</td>
+                          <td class="pecas">{{ os.pecasUsadas ? os.pecas : 'Nenhuma' }}</td>
+                          <td>{{ os.imei || '—' }}</td>
+                          <td>{{ os.situacao || '—' }}</td>
+                          <td>{{ os.tecnico || '—' }}</td>
+                          <td>{{ os.entrada || '—' }}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </ng-container>
+              </div>
+            </app-item-pedido-lote-modal>
+          </ng-container>
+
+          <ng-container *ngIf="c.fase === 'contando' && !c.baterias">
+          <ng-container *ngIf="c.atual as atual">
+            <h2 class="nome-peca">{{ atual.nome }}</h2>
+            <p class="modelos">{{ atual.modelos }}</p>
+            <p class="sistema">Sistema: {{ saldoVisivel }}</p>
+            <label>Quantidade na prateleira</label>
+            <input class="qtd-prateleira" type="number" min="0" inputmode="numeric" [(ngModel)]="quantidade" [disabled]="salvando" (keyup.enter)="confirmarAtual()" />
+            <button type="button" class="link" *ngIf="!c.telas && !c.baterias && !lotesAbertos" (click)="lotesNaoBatem()">Os lotes não batem</button>
+            <ng-container *ngIf="!c.telas && (c.baterias || lotesAbertos)">
+              <p class="sistema">Disponível nos lotes: {{ saldoLotes ?? 0 }}</p>
+              <ul class="lotes">
+                <li *ngFor="let lote of lotes">
+                  <div>
+                    <strong *ngIf="lote.marca">{{ lote.marca }}</strong>
+                    <span *ngIf="lote.garantiaMeses"><span *ngIf="lote.marca"> · </span>{{ lote.garantiaMeses }} meses</span>
+                    <span *ngIf="lote.garantiaAte"> · até {{ lote.garantiaAte }}</span>
+                    <div *ngIf="lote.pedido">Pedido {{ lote.pedido }}<span *ngIf="lote.fornecedor"> · {{ lote.fornecedor }}</span></div>
+                    <div *ngIf="!lote.pedido && lote.fornecedor && lote.fornecedor !== 'Cadastro'">{{ lote.fornecedor }}</div>
+                    <div>No lote: {{ lote.restante }}<span *ngIf="lote.fechado"> · Fechado</span></div>
+                  </div>
+                  <div class="lote-acoes">
+                    <button type="button" class="link" *ngIf="!lote.fechado" (click)="abrirRetirada(lote.id)" [disabled]="salvando">Retirar</button>
+                    <button type="button" class="link" (click)="incluirLote(lote.id)" [disabled]="salvando">Incluir</button>
+                  </div>
+                </li>
+              </ul>
+              <div class="decisao" *ngIf="loteAberto">
+                <p>OS deste aparelho sem essa peça</p>
+                <p *ngIf="osCarregando">Abrindo as OS.</p>
+                <p *ngIf="!osCarregando && osLista.length === 0">Nenhuma OS aberta deste aparelho está sem essa peça.</p>
+                <ul class="fila">
+                  <li *ngFor="let os of osLista">
+                    <span>OS {{ os.numero }} · {{ os.modelo }} · {{ os.cliente }} · {{ os.situacao }}</span>
+                    <button type="button" (click)="atrelarOs(os.id)" [disabled]="salvando">Atrelar</button>
+                  </li>
+                </ul>
+                <button type="button" class="link" (click)="loteAberto = ''">Fechar</button>
+              </div>
+            </ng-container>
+
+            <div class="decisao" *ngIf="decisao?.itemId === atual.id && (c.telas || !lotes.length); else confirmarBtn">
+              <p>Sistema: {{ decisao?.sistema }} · Contado: {{ decisao?.encontrada }}</p>
+              <button type="button" (click)="decidir(true)" [disabled]="salvando">Ajustar o estoque para a quantidade contada</button>
+              <button type="button" class="secundario" (click)="decidir(false)" [disabled]="salvando">Manter o sistema e só anotar</button>
+            </div>
+            <ng-template #confirmarBtn>
+              <div class="barra">
+                <button type="button" (click)="confirmarAtual()" [disabled]="salvando">{{ salvando ? 'Salvando' : 'Confirmar' }}</button>
+              </div>
+            </ng-template>
+            <button type="button" class="link" (click)="filaAberta = !filaAberta">Ver os próximos</button>
+            <ul class="fila" *ngIf="filaAberta">
+              <li *ngFor="let item of c.fila" [class.feito]="item.feito">
+                <span>{{ item.nome }}</span>
+                <span>{{ item.modelos }}</span>
+              </li>
+            </ul>
+          </ng-container>
+          </ng-container>
+
+          <ng-container *ngIf="c.fase === 'zerados'">
+            <h2>Peças com estoque zero</h2>
+            <p>Estas peças ficaram para o final. Se estiver certo, confirme todas. Se achar alguma na prateleira, edite só essa.</p>
+            <div class="filtros">
+              <input [(ngModel)]="buscaZero" placeholder="Modelo ou peça" />
+              <select [(ngModel)]="filtroModelo">
+                <option value="">Todos os modelos</option>
+                <option *ngFor="let nome of modelosFiltro()" [value]="nome">{{ nome }}</option>
+              </select>
+              <select *ngIf="c.telas" [(ngModel)]="filtroTipo">
+                <option value="">Todas</option>
+                <option value="sem-aro">Sem aro</option>
+                <option value="com-aro">Com aro</option>
+                <option value="oled">OLED</option>
+              </select>
+            </div>
+
+            <h3 *ngIf="linhasEditadas().length">Editadas</h3>
+            <ul class="lista-zerados" *ngIf="linhasEditadas().length">
+              <li *ngFor="let linha of linhasEditadas()">
+                <div>
+                  <strong>{{ linha.nome }}</strong>
+                  <div>{{ linha.modelos }}</div>
+                  <div>Quantidade informada: {{ linha.encontrada }}</div>
+                </div>
+              </li>
+            </ul>
+
+            <ul class="lista-zerados">
+              <li *ngFor="let linha of linhasZeradas()">
+                <div>
+                  <strong>{{ linha.nome }}</strong>
+                  <div>{{ linha.modelos }}</div>
+                  <ng-container *ngIf="editandoId === linha.id">
+                    <input type="number" min="0" [(ngModel)]="editQtd" />
+                    <button type="button" (click)="salvarEdicao(linha)" [disabled]="salvando">{{ salvando ? 'Salvando' : 'Salvar' }}</button>
+                  </ng-container>
+                  <div class="decisao" *ngIf="decisao?.itemId === linha.id">
+                    <p>Sistema: {{ decisao?.sistema }} · Contado: {{ decisao?.encontrada }}</p>
+                    <button type="button" (click)="decidir(true)" [disabled]="salvando">Ajustar o estoque para a quantidade contada</button>
+                    <button type="button" class="secundario" (click)="decidir(false)" [disabled]="salvando">Manter o sistema e só anotar</button>
+                  </div>
+                </div>
+                <button *ngIf="editandoId !== linha.id" type="button" class="link" (click)="editandoId = linha.id; editQtd = ''">Editar</button>
+              </li>
+            </ul>
+            <div class="barra">
+              <button type="button" (click)="confirmarZerados()" [disabled]="salvando || c.totalZerados === 0">
+                {{ salvando ? 'Salvando' : 'Confirmar zerados (' + c.totalZerados + ')' }}
+              </button>
+            </div>
+          </ng-container>
+        </ng-container>
+
+        <ng-template #semEtapa>
+          <div class="cartao-etapa" *ngIf="etapaEncerrada">
+            <h2>Etapa fechada</h2>
+            <div class="titulo">{{ etapaEncerrada }}</div>
+          </div>
+          <div class="cartao-etapa" *ngIf="p.sugestao as sugestao">
+            <h2>Próxima etapa</h2>
+            <div class="titulo">{{ sugestao.titulo }}</div>
+            <button type="button" (click)="comecar(sugestao.id)" [disabled]="salvando">Começar</button>
+            <button type="button" class="link" (click)="escolhendo = !escolhendo">Escolher outra etapa</button>
+          </div>
+          <p *ngIf="!p.sugestao && p.mensagem">{{ p.mensagem }}</p>
+          <ul class="fila" *ngIf="escolhendo">
+            <li *ngFor="let etapa of p.livres">
+              <span>{{ etapa.titulo }}</span>
+              <button type="button" (click)="comecar(etapa.id)" [disabled]="salvando">Começar</button>
+            </li>
+          </ul>
+        </ng-template>
+      </section>
+
+      <section class="painel" *ngIf="mostrandoAcompanhamento">
+        <ng-container *ngIf="p.progresso as prog">
+        <p><strong>{{ prog.fechadas }} de {{ prog.total }} etapas fechadas</strong></p>
+        <p *ngIf="prog.motivo">{{ prog.motivo }}</p>
+        <div *ngIf="inv.status === 'aberto'">
+          <button type="button" (click)="finalizar()" [disabled]="!prog.podeFinalizar || salvando">Finalizar inventário</button>
+          <span *ngIf="!prog.podeFinalizar"> {{ prog.motivo }}</span>
+        </div>
+        <p *ngIf="inv.status === 'finalizado'">Finalizado por {{ inv.finalizadoPor }} em {{ inv.finalizadoEm }}</p>
+
+        <article class="grupo-marca" *ngFor="let marca of p.mapa">
+          <h2>{{ marca.marca }}</h2>
+          <div *ngFor="let tipo of marca.tipos">
+            <h3>{{ tipo.tipo }}</h3>
+            <div class="mapa-etapa" *ngFor="let etapa of tipo.etapas">
+              <button type="button" class="link" (click)="verEtapa(etapa.id)">{{ etapa.titulo }}</button>
+              <div>{{ textoEtapa(etapa.status, etapa.responsavelNome, etapa.desde, etapa.fechadaEm, etapa.diferencas) }}</div>
+              <button *ngIf="inv.status === 'aberto' && etapa.status === 'em_andamento'" type="button" class="link" (click)="devolver(etapa.id)">Devolver etapa à fila</button>
+              <button *ngIf="inv.status === 'aberto' && etapa.status === 'fechada'" type="button" class="link" (click)="reabrir(etapa.id)">Reabrir</button>
+            </div>
+          </div>
+        </article>
+
+        <div class="painel" *ngIf="detalhe as d">
+          <h3>{{ d.titulo }}</h3>
+          <button type="button" class="link" (click)="detalhe = null">Fechar</button>
+          <div class="mudanca" *ngFor="let item of d.itens">
+            <strong>{{ item.pecaNome }}<span *ngIf="item.cor"> · {{ item.cor }}</span></strong>
+            <div>{{ item.modelos }}</div>
+            <div *ngIf="item.ultima as u">
+              Última: {{ u.quem }} em {{ u.quando }}. Sistema {{ u.sistema }}, contado {{ u.encontrada }}, diferença {{ u.diferenca }}.
+              {{ u.ajustado ? 'Estoque ajustado.' : 'Estoque mantido.' }}
+              {{ origemTexto(u.origem) }}.
+            </div>
+            <div *ngIf="!item.ultima">Ainda não contada. Sistema agora: {{ item.sistemaAtual }}.</div>
+            <div *ngFor="let h of item.historico">
+              Anterior: {{ h.quem }} em {{ h.quando }}. Sistema {{ h.sistema }}, contado {{ h.encontrada }}, diferença {{ h.diferenca }}.
+            </div>
+          </div>
+        </div>
+
+        <h2>Peças alteradas</h2>
+        <div class="filtros-bar">
+          <input
+            class="filtro-wide"
+            type="search"
+            [(ngModel)]="filtroMudancaTexto"
+            (ngModelChange)="gridMudanca.reset()"
+            placeholder="Lote, peça ou modelo"
+          />
+          <select [(ngModel)]="filtroMarca" (ngModelChange)="gridMudanca.reset()">
+            <option value="">Marca (todas)</option>
+            <option *ngFor="let marca of marcasMudanca()" [value]="marca">{{ marca }}</option>
+          </select>
+          <select [(ngModel)]="filtroTipoMudanca" (ngModelChange)="gridMudanca.reset()">
+            <option value="">Tipo (todos)</option>
+            <option *ngFor="let tipo of tiposMudanca()" [value]="tipo">{{ tipo }}</option>
+          </select>
+          <label class="pessoa">
+            <input type="checkbox" [(ngModel)]="soNaoAjustados" (ngModelChange)="gridMudanca.reset()" />
+            Só não ajustados
+          </label>
+          <button type="button" class="btn-limpar" *ngIf="filtrosMudancaAtivos" (click)="limparFiltroMudanca()">Limpar</button>
+        </div>
+        <app-grid-paginator
+          *ngIf="pecasAlteradas.length"
+          [total]="pecasAlteradas.length"
+          [page]="gridMudanca.page"
+          [pageSize]="gridMudanca.pageSize"
+          (pageChange)="gridMudanca.onPageChange($event)"
+          (pageSizeChange)="gridMudanca.onPageSizeChange($event)"
+        />
+        <table class="data-grid">
+          <thead>
+            <tr>
+              <th>
+                <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaMudanca('peca')" (click)="ordenarMudanca('peca')">
+                  Peça <span class="grid-sort-icon">{{ iconeOrdenacaoMudanca('peca') }}</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaMudanca('lote')" (click)="ordenarMudanca('lote')">
+                  Lote <span class="grid-sort-icon">{{ iconeOrdenacaoMudanca('lote') }}</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaMudanca('marca')" (click)="ordenarMudanca('marca')">
+                  Marca <span class="grid-sort-icon">{{ iconeOrdenacaoMudanca('marca') }}</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaMudanca('tipo')" (click)="ordenarMudanca('tipo')">
+                  Tipo <span class="grid-sort-icon">{{ iconeOrdenacaoMudanca('tipo') }}</span>
+                </button>
+              </th>
+              <th>Modelos</th>
+              <th>Sistema</th>
+              <th>Contado</th>
+              <th>
+                <button type="button" class="grid-sort-btn" [class.grid-sort-ativo]="colunaOrdenadaMudanca('diferenca')" (click)="ordenarMudanca('diferenca')">
+                  Diferença <span class="grid-sort-icon">{{ iconeOrdenacaoMudanca('diferenca') }}</span>
+                </button>
+              </th>
+              <th>Quem</th>
+              <th>Estoque</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngIf="!pecasAlteradas.length">
+              <td colspan="10">Nenhuma peça alterada.</td>
+            </tr>
+            <tr *ngFor="let m of pecasAlteradasPagina">
+              <td>{{ m.pecaNome }}<span *ngIf="m.cor"> · {{ m.cor }}</span></td>
+              <td>{{ m.lote || '—' }}</td>
+              <td>{{ m.marca || '—' }}</td>
+              <td>{{ m.tipo || '—' }}</td>
+              <td>{{ m.modelos || '—' }}</td>
+              <td>{{ m.sistema }}</td>
+              <td>{{ m.contado }}</td>
+              <td>{{ m.diferenca }}</td>
+              <td>{{ m.quem || '—' }}</td>
+              <td>
+                {{ m.ajustado ? 'Ajustado' : 'Só anotado' }}
+                <div class="sistema" *ngIf="m.movimentoDepois">Movimento depois</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <ng-container *ngIf="inv.status === 'aberto'">
+          <h2>Fora do inventário</h2>
+          <input class="campo" [(ngModel)]="buscaFora" (ngModelChange)="buscarFora()" placeholder="Marca ou modelo" />
+          <ul class="fila">
+            <li *ngFor="let modelo of achados">
+              <span>{{ modelo.marca }} {{ modelo.nome }}</span>
+              <button type="button" class="link" (click)="porFora(modelo.modeloId, true)">Tirar da recontagem</button>
+            </li>
+          </ul>
+          <ul class="fila">
+            <li *ngFor="let modelo of p.fora">
+              <span>{{ modelo.marca }} {{ modelo.nome }}</span>
+              <button type="button" class="link" (click)="porFora(modelo.modeloId, false)">Devolver à recontagem</button>
+            </li>
+          </ul>
+        </ng-container>
+        </ng-container>
+      </section>
+    </ng-container>
+
+  </ng-container>
+  </ng-container>
+</div>

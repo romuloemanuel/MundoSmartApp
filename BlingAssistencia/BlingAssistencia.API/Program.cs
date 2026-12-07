@@ -83,6 +83,7 @@ builder.Services.AddSingleton<IRefreshTokenRepository, RefreshTokenRepository>()
 builder.Services.AddSingleton<IQrSessaoHandoffRepository, QrSessaoHandoffRepository>();
 builder.Services.AddSingleton<IAppAuthService, AppAuthService>();
 builder.Services.AddSingleton<IEstoqueLoteService, EstoqueLoteService>();
+builder.Services.AddSingleton<IInventarioService, InventarioService>();
 builder.Services.AddSingleton<IEstoqueNivelService, EstoqueNivelService>();
 builder.Services.AddSingleton<IOsEstoqueBaixaService, OsEstoqueBaixaService>();
 builder.Services.AddTransient<BlingRitmoHandler>();

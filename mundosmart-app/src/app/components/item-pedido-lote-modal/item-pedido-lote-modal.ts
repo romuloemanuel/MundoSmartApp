@@ -19,6 +19,7 @@ import { CommonModule } from '@angular/common';
   template: `
     <div
       class="iplm-backdrop"
+      [class.iplm-acima]="acima"
       *ngIf="aberto"
       (click)="fechar.emit()"
       role="presentation"
@@ -65,6 +66,9 @@ import { CommonModule } from '@angular/common';
       justify-content: center !important;
       padding: 16px !important;
       box-sizing: border-box !important;
+    }
+    .iplm-backdrop.iplm-acima {
+      z-index: 10040 !important;
     }
     .iplm-box {
       background: #fff;
@@ -128,6 +132,7 @@ export class ItemPedidoLoteModal implements OnInit, OnDestroy {
   @Input() salvando = false;
   @Input() mostrarRodape = false;
   @Input() largo = true;
+  @Input() acima = false;
 
   @Output() fechar = new EventEmitter<void>();
   @Output() salvar = new EventEmitter<void>();

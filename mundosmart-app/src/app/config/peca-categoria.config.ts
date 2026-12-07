@@ -106,6 +106,12 @@ export function modeloElegivelParaCategoriaPeca(tipoTela: string | undefined, ca
  * Mesma lógica para: Conector, Bateria, Tela OLED (±aro), Tela Incell (±aro).
  * Ex.: G10/G20/G30 ou A52/A53/A54 com a mesma peça.
  */
+/** Tela com aro guarda só os modelos que a pessoa adicionou, sem Família nem Compartilhado. */
+export function categoriaTelaComAro(categoria: string): boolean {
+  const n = normalizarTextoPeca(categoria);
+  return n.includes('com aro') || n.includes('c/ aro') || n.includes('c aro');
+}
+
 export function categoriaExpandeCoberturaPorCompatibilidade(categoria: string): boolean {
   const n = normalizarTextoPeca(categoria);
   if (!n) return false;

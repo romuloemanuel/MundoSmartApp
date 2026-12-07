@@ -7,7 +7,7 @@ import { debounceTime, takeUntil } from 'rxjs/operators';
 import { PecasService } from '../../../services/pecas';
 import { AparelhosService } from '../../../services/aparelhos';
 import { CategoriasPecaService } from '../../../services/categorias-peca';
-import { CATEGORIAS_PECA, categoriaExpandeCoberturaPorCompatibilidade, categoriaUsaCoresPorModelo, inferirCategoriaPeca } from '../../../config/peca-categoria.config';
+import { CATEGORIAS_PECA, categoriaExpandeCoberturaPorCompatibilidade, categoriaTelaComAro, categoriaUsaCoresPorModelo, inferirCategoriaPeca } from '../../../config/peca-categoria.config';
 import { formatarDataCadastroModelo } from '../../../utils/modelo-autocomplete.util';
 import { unificarNomesMarca } from '../../../utils/marca.util';
 import { CorEstoqueModelo, ModeloAparelho, ModeloCompativel, PecaEstoque, VariacaoServico } from '../../../models/bling.models';
@@ -334,7 +334,7 @@ export class PecasForm implements OnInit, OnDestroy {
     }
 
     const categoria = this.peca.categoria?.trim() || inferirCategoriaPeca(this.peca.nome);
-    if (categoriaExpandeCoberturaPorCompatibilidade(categoria)) {
+    if (categoriaExpandeCoberturaPorCompatibilidade(categoria) && !categoriaTelaComAro(categoria)) {
       this.incluirModelosCompativeisDoGrupo(ref);
     }
   }
