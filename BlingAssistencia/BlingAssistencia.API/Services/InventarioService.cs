@@ -205,19 +205,11 @@ public class InventarioService : IInventarioService
         var item = etapa.Itens.FirstOrDefault(i => i.Id == itemId && i.Modelos.Count > 0)
             ?? throw new ArgumentException("Peça não está nesta etapa.");
         var sistema = saldo.Quantidade(item);
-        if (etapa.Grupo == "baterias" && saldo.TemLote(item))
+        if (saldo.TemLote(item))
             throw new ArgumentException("Confira cada lote desta peça.");
         var edicao = string.Equals(origem, "edicao", StringComparison.OrdinalIgnoreCase);
-        var atual = PrimeiroComEstoque(etapa, saldo);
-        if (!edicao && etapa.Grupo != "baterias")
-        {
-            if (atual is null || atual.Id != item.Id)
-                throw new ArgumentException("Confirme a peça da vez.");
-        }
-        else if (sistema > 0 && (atual is null || atual.Id != item.Id))
-        {
+        if (!edicao && sistema <= 0 && TemPendenteComEstoque(etapa, saldo))
             throw new ArgumentException("Peça com estoque não entra na lista de zerados.");
-        }
 
         if (edicao && quantidade == 0 && sistema == 0)
         {
@@ -940,8 +932,7 @@ public class InventarioService : IInventarioService
         etapa.Itens.Any(i => i.Modelos.Count > 0 && Pendente(i, etapa.Rodada) && saldo.Quantidade(i) > 0);
 
     private static bool LotePendente(InventarioEtapaData etapa, InventarioItemData item, SaldoCache saldo) =>
-        etapa.Grupo == "baterias"
-        && item.Modelos.Count > 0
+        item.Modelos.Count > 0
         && Pendente(item, etapa.Rodada)
         && saldo.TemLote(item);
 
@@ -982,15 +973,14 @@ public class InventarioService : IInventarioService
     private async Task<InventarioContagemView> MapContagemAsync(InventarioEtapaData etapa, SaldoCache saldo)
     {
         var view = MapContagemView(etapa, saldo);
-        if (view.Baterias)
+        view.Grade = etapa.Grupo == "baterias"
+            ? await MontarGradeBateriaAsync(etapa, saldo)
+            : await MontarGradePecasAsync(etapa, saldo);
+        var abertos = view.Grade.Count(g => !string.IsNullOrEmpty(g.ItemId) && !g.Feito);
+        if (abertos > 0)
         {
-            view.Grade = await MontarGradeBateriaAsync(etapa, saldo);
-            var abertos = view.Grade.Count(g => g.Lotes.Count > 0 && !g.Feito);
-            if (abertos > 0)
-            {
-                view.Fase = "contando";
-                view.Faltam = abertos;
-            }
+            view.Fase = "contando";
+            view.Faltam = abertos;
         }
         return view;
     }
@@ -1047,6 +1037,32 @@ public class InventarioService : IInventarioService
                     });
                 }
             }
+        }
+        return grade;
+    }
+
+    private async Task<List<InventarioGradeTipo>> MontarGradePecasAsync(InventarioEtapaData etapa, SaldoCache saldo)
+    {
+        var aindaTemEstoque = etapa.Itens.Any(i =>
+            i.Modelos.Count > 0 && Pendente(i, etapa.Rodada) && saldo.Quantidade(i) > 0);
+        var grade = new List<InventarioGradeTipo>();
+        foreach (var item in etapa.Itens.Where(i => i.Modelos.Count > 0).OrderBy(i => i.Ordem))
+        {
+            var lotes = await MontarLotesAsync(item);
+            if (saldo.Quantidade(item) <= 0 && (aindaTemEstoque || lotes.Lotes.Count == 0)) continue;
+            var ultima = UltimaRodada(item, etapa.Rodada);
+            var feito = ultima is not null;
+            grade.Add(new InventarioGradeTipo
+            {
+                Modelo = ModelosDaLinha(item, etapa),
+                Rotulo = NomePeca(item),
+                Total = saldo.Quantidade(item),
+                ItemId = item.Id,
+                Feito = feito,
+                Encontrada = feito ? ultima!.QuantidadeEncontrada : null,
+                Diferenca = feito ? ultima!.Diferenca : null,
+                Lotes = lotes.Lotes,
+            });
         }
         return grade;
     }

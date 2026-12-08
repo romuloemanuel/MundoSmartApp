@@ -66,6 +66,7 @@ export class InventarioPage implements OnInit {
   osModal = false;
   itemRetirada = '';
   qtdLote: Record<string, string> = {};
+  qtdGrade: Record<string, string> = {};
   gradeModelos: { modelo: string; tipos: InventarioGradeTipo[] }[] = [];
   modelosGrade: string[] = [];
   readonly gridGrade = new GridPaginationState();
@@ -175,6 +176,11 @@ export class InventarioPage implements OnInit {
 
   get saldoVisivel(): number {
     return this.sistemaAntes ?? this.contagem?.atual?.sistema ?? 0;
+  }
+
+  confirmarPecaGrade(tipo: InventarioGradeTipo): void {
+    if (!tipo.itemId || tipo.feito || tipo.lotes.length) return;
+    this.enviar(tipo.itemId, this.qtdGrade[tipo.itemId] ?? '', 'individual');
   }
 
   confirmarAtual(): void {
@@ -987,7 +993,7 @@ export class InventarioPage implements OnInit {
       this.lotes = [];
       this.saldoLotes = null;
     }
-    if (focar && itemAgora && !p.contagem?.baterias) this.focar();
+    if (focar && itemAgora && !this.gradeModelos.length) this.focar();
     if (this.aviso) setTimeout(() => { this.aviso = ''; }, 1600);
     if (this.reverAoAtualizar) {
       this.reverAoAtualizar = false;

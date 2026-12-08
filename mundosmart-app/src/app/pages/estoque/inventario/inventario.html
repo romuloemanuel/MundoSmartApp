@@ -1,4 +1,4 @@
-<div class="inventario page" [class.largo]="mostrandoAcompanhamento || naLista || !!contagem?.baterias">
+<div class="inventario page" [class.largo]="mostrandoAcompanhamento || naLista || gradeModelos.length">
   <header class="topo">
     <div>
       <h1>Inventário</h1>
@@ -74,7 +74,7 @@
           <p class="aviso" *ngIf="aviso">{{ aviso }}</p>
           <p class="erro" *ngIf="erroSalvar">{{ erroSalvar }}</p>
 
-          <ng-container *ngIf="c.fase === 'contando' && c.baterias">
+          <ng-container *ngIf="c.fase === 'contando' && gradeModelos.length">
             <div class="filtros-bar">
               <input
                 class="filtro-wide"
@@ -97,6 +97,11 @@
               (pageChange)="gridGrade.onPageChange($event)"
               (pageSizeChange)="gridGrade.onPageSizeChange($event)"
             />
+            <div class="decisao" *ngIf="decisao as d">
+              <p>Sistema: {{ d.sistema }} · Contado: {{ d.encontrada }}</p>
+              <button type="button" (click)="decidir(true)" [disabled]="salvando">Ajustar o estoque para a quantidade contada</button>
+              <button type="button" class="secundario" (click)="decidir(false)" [disabled]="salvando">Manter o sistema e só anotar</button>
+            </div>
             <p class="sistema" *ngIf="gradeModelos.length && !pecasFiltradas.length">Nenhuma peça com esse filtro.</p>
             <table class="data-grid grade-tabela" *ngIf="pecasPagina.length">
               <thead>
@@ -140,9 +145,13 @@
                     <td>{{ linha.modelo }}</td>
                     <td>{{ linha.tipo.total }}</td>
                     <td>
-                      <button type="button" (click)="alternarLinha(linha.tipo.itemId)" [disabled]="!linha.tipo.lotes.length">
+                      <button type="button" *ngIf="linha.tipo.lotes.length" (click)="alternarLinha(linha.tipo.itemId)">
                         Ver lotes
                       </button>
+                      <div class="acoes-grade" *ngIf="!linha.tipo.lotes.length && !linha.tipo.feito">
+                        <input class="qtd-grade" type="number" min="0" inputmode="numeric" [(ngModel)]="qtdGrade[linha.tipo.itemId]" [disabled]="salvando" />
+                        <button type="button" (click)="confirmarPecaGrade(linha.tipo)" [disabled]="salvando">Confirmar</button>
+                      </div>
                     </td>
                 </tr>
               </tbody>
@@ -327,7 +336,7 @@
             </app-item-pedido-lote-modal>
           </ng-container>
 
-          <ng-container *ngIf="c.fase === 'contando' && !c.baterias">
+          <ng-container *ngIf="c.fase === 'contando' && !gradeModelos.length">
           <ng-container *ngIf="c.atual as atual">
             <h2 class="nome-peca">{{ atual.nome }}</h2>
             <p class="modelos">{{ atual.modelos }}</p>

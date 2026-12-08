@@ -131,6 +131,8 @@
 .grupo-marca h3 { margin-bottom: 4px; }
 
 .grade-tabela { margin-top: 12px; }
+.acoes-grade { display: flex; gap: 8px; align-items: center; }
+.qtd-grade { width: 72px; min-width: 72px; }
 .grade-marca td {
   font-weight: 700;
   background: #f8fafc;
