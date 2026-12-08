@@ -144,6 +144,22 @@
 .detalhe-lotes input { width: 72px; margin-right: 8px; }
 .grade-confirma { margin-top: 16px; }
 .lote-seguinte { margin: 20px 0 8px; font-size: 16px; }
+.quem-lote { color: #64748b; font-size: 12px; white-space: nowrap; }
+.lotes-escolha {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  max-height: 240px;
+  overflow: auto;
+}
+.lotes-escolha li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 14px;
+}
 .lote-divisor td {
   background: #f8fafc;
   color: #64748b;
@@ -175,7 +191,7 @@
 }
 .decisao p { margin: 0 0 8px; }
 
-.acoes-lote { white-space: nowrap; }
+.acoes-lote { white-space: nowrap; display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 .acoes-lote button.lote-check {
   width: 32px;
   height: 32px;

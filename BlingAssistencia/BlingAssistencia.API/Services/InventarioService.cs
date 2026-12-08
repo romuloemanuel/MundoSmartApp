@@ -16,6 +16,7 @@ public interface IInventarioService
     Task<InventarioPainel> FinalizarAsync(string inventarioId, string usuarioId, string usuarioNome);
     Task<InventarioPainel> ComecarAsync(string inventarioId, string etapaId, string usuarioId, string usuarioNome, bool admin);
     Task<InventarioPainel> DevolverAsync(string inventarioId, string etapaId, string usuarioId, bool admin);
+    Task<InventarioPainel> SairAsync(string inventarioId, string etapaId, string usuarioId, bool admin);
     Task<InventarioPainel> ReabrirAsync(string inventarioId, string etapaId, string usuarioId, bool admin);
     Task<InventarioContarResposta> ContarAsync(string inventarioId, string itemId, int quantidade, bool? ajustar, string origem, string usuarioId, string usuarioNome, bool admin, int? sistemaAntes = null);
     Task<InventarioLotesResposta> ListarLotesItemAsync(string inventarioId, string itemId, string usuarioId);
@@ -135,21 +136,33 @@ public class InventarioService : IInventarioService
     public async Task<InventarioPainel> ComecarAsync(string inventarioId, string etapaId, string usuarioId, string usuarioNome, bool admin)
     {
         var inv = await ObterAbertoAsync(inventarioId);
-        var minhas = await _etapas.Find(x => x.InventarioId == inv.Id && x.Status == "em_andamento" && x.ResponsavelId == usuarioId).AnyAsync();
-        if (minhas) throw new ArgumentException("Termine a etapa aberta antes de começar outra.");
+        var etapas = await ListarEtapasAsync(inv.Id!);
+        var etapa = etapas.FirstOrDefault(e => e.Id == etapaId)
+            ?? throw new ArgumentException("Etapa não encontrada.");
+        if (etapa.Status == "fechada")
+            throw new ArgumentException("Essa etapa já foi fechada.");
 
-        var agora = HorarioBrasil.Agora;
-        var filtro = Builders<InventarioEtapaData>.Filter.Eq(x => x.Id, etapaId)
-            & Builders<InventarioEtapaData>.Filter.Eq(x => x.InventarioId, inv.Id)
-            & Builders<InventarioEtapaData>.Filter.Eq(x => x.Status, "pendente");
-        var update = Builders<InventarioEtapaData>.Update
-            .Set(x => x.Status, "em_andamento")
-            .Set(x => x.ResponsavelId, usuarioId)
-            .Set(x => x.ResponsavelNome, usuarioNome)
-            .Set(x => x.IniciadaEm, agora);
-        var res = await _etapas.UpdateOneAsync(filtro, update);
-        if (res.ModifiedCount == 0)
-            throw new ArgumentException("Essa etapa já está com outra pessoa.");
+        var minha = etapas.FirstOrDefault(e => e.Status == "em_andamento" && EstaContando(e, usuarioId));
+        if (minha is not null && minha.Id != etapa.Id)
+            throw new ArgumentException("Termine a etapa aberta antes de começar outra.");
+        if (minha is not null)
+            return await PainelAsync(usuarioId, admin);
+        if (PessoasContando(etapas) >= LimiteContadores)
+            throw new ArgumentException("Já há 3 pessoas contando. Espere alguém sair.");
+
+        etapa.Contadores = ContadoresDe(etapa);
+        etapa.Contadores.Add(new InventarioPessoa { Id = usuarioId, Nome = usuarioNome });
+        if (etapa.Status != "em_andamento")
+        {
+            etapa.Status = "em_andamento";
+            etapa.IniciadaEm = HorarioBrasil.Agora;
+        }
+        if (string.IsNullOrWhiteSpace(etapa.ResponsavelId))
+        {
+            etapa.ResponsavelId = usuarioId;
+            etapa.ResponsavelNome = usuarioNome;
+        }
+        await _etapas.ReplaceOneAsync(x => x.Id == etapa.Id, etapa);
         return await PainelAsync(usuarioId, admin);
     }
 
@@ -162,7 +175,33 @@ public class InventarioService : IInventarioService
         etapa.Status = "pendente";
         etapa.ResponsavelId = null;
         etapa.ResponsavelNome = null;
+        etapa.Contadores = [];
         etapa.IniciadaEm = null;
+        await _etapas.ReplaceOneAsync(x => x.Id == etapa.Id, etapa);
+        return await PainelAsync(usuarioId, admin);
+    }
+
+    public async Task<InventarioPainel> SairAsync(string inventarioId, string etapaId, string usuarioId, bool admin)
+    {
+        var inv = await ObterAbertoAsync(inventarioId);
+        var etapa = await ObterEtapaAsync(inv.Id!, etapaId);
+        if (!EstaContando(etapa, usuarioId))
+            throw new ArgumentException("Você não está nesta contagem.");
+        etapa.Contadores = ContadoresDe(etapa)
+            .Where(p => !string.Equals(p.Id, usuarioId, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (etapa.Contadores.Count == 0)
+        {
+            etapa.Status = "pendente";
+            etapa.ResponsavelId = null;
+            etapa.ResponsavelNome = null;
+            etapa.IniciadaEm = null;
+        }
+        else if (string.Equals(etapa.ResponsavelId, usuarioId, StringComparison.OrdinalIgnoreCase))
+        {
+            etapa.ResponsavelId = etapa.Contadores[0].Id;
+            etapa.ResponsavelNome = etapa.Contadores[0].Nome;
+        }
         await _etapas.ReplaceOneAsync(x => x.Id == etapa.Id, etapa);
         return await PainelAsync(usuarioId, admin);
     }
@@ -175,11 +214,15 @@ public class InventarioService : IInventarioService
             throw new ArgumentException("Só dá para reabrir uma etapa fechada.");
         if (string.IsNullOrWhiteSpace(etapa.ResponsavelId))
             throw new ArgumentException("Essa etapa não tem pessoa para voltar.");
-        var ocupada = await _etapas.Find(x =>
-            x.InventarioId == inv.Id && x.Status == "em_andamento" && x.ResponsavelId == etapa.ResponsavelId).AnyAsync();
+        var etapas = await ListarEtapasAsync(inv.Id!);
+        var ocupada = etapas.Any(e =>
+            e.Id != etapa.Id && e.Status == "em_andamento" && EstaContando(e, etapa.ResponsavelId!));
         if (ocupada)
             throw new ArgumentException("Essa pessoa já está em outra etapa. Devolva a outra à fila antes.");
+        if (PessoasContando(etapas.Where(e => e.Id != etapa.Id)) >= LimiteContadores)
+            throw new ArgumentException("Já há 3 pessoas contando. Espere alguém sair.");
         etapa.Status = "em_andamento";
+        etapa.Contadores = [new InventarioPessoa { Id = etapa.ResponsavelId, Nome = etapa.ResponsavelNome ?? "" }];
         etapa.Rodada += 1;
         etapa.FechadaEm = null;
         etapa.IniciadaEm = HorarioBrasil.Agora;
@@ -193,7 +236,7 @@ public class InventarioService : IInventarioService
         if (quantidade < 0) throw new ArgumentException("Quantidade não pode ser negativa.");
         var inv = await ObterAbertoAsync(inventarioId);
         var saldo = await SaldosAsync();
-        var etapa = await _etapas.Find(x => x.InventarioId == inv.Id && x.Status == "em_andamento" && x.ResponsavelId == usuarioId).FirstOrDefaultAsync();
+        var etapa = await EtapaEmAndamentoDoUsuarioAsync(inv.Id!, usuarioId);
         if (etapa is null)
         {
             var todas = await ListarEtapasAsync(inv.Id!);
@@ -413,6 +456,8 @@ public class InventarioService : IInventarioService
         var lote = await ExigirLoteDaPecaAsync(loteId, item);
         var agora = HorarioBrasil.Agora;
         item.LotesOk ??= [];
+        if (item.LotesOk.Any(x => x.LoteId == loteId && x.Quantidade == lote.QuantidadeRestante))
+            return await PainelAsync(usuarioId, admin);
         item.LotesOk.RemoveAll(x => x.LoteId == loteId);
         item.LotesOk.Add(new InventarioLoteOk
         {
@@ -515,7 +560,7 @@ public class InventarioService : IInventarioService
     private async Task<(InventarioEtapaData Etapa, InventarioItemData Item)> EtapaDoItemAsync(string inventarioId, string itemId, string usuarioId)
     {
         var inv = await ObterAbertoAsync(inventarioId);
-        var etapa = await _etapas.Find(x => x.InventarioId == inv.Id && x.Status == "em_andamento" && x.ResponsavelId == usuarioId).FirstOrDefaultAsync()
+        var etapa = await EtapaEmAndamentoDoUsuarioAsync(inv.Id!, usuarioId)
             ?? throw new ArgumentException("Você não tem etapa aberta.");
         var item = etapa.Itens.FirstOrDefault(i => i.Id == itemId && i.Modelos.Count > 0)
             ?? throw new ArgumentException("Peça não está nesta etapa.");
@@ -550,35 +595,34 @@ public class InventarioService : IInventarioService
         {
             lotes = lotes.Where(l => string.Equals(l.Cor?.Trim(), item.Cor.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
         }
-        lotes = lotes
-            .OrderByDescending(l => l.DataEntrada)
-            .ThenByDescending(l => l.CriadoEm)
-            .ToList();
-        var visiveis = lotes.Where(l => l.QuantidadeRestante > 0)
-            .Concat(lotes.Where(l => l.QuantidadeRestante <= 0).Take(5))
-            .ToList();
+        var visiveis = LotesVisiveis(lotes);
         item.LotesOk ??= [];
         return new InventarioLotesResposta
         {
             Saldo = lotes.Sum(l => Math.Max(0, l.QuantidadeRestante)),
-            Lotes = visiveis.Select(l => new InventarioLoteLinha
+            Lotes = visiveis.Select(l =>
             {
-                Id = l.Id ?? "",
-                Pedido = l.NumeroPedido?.Trim() ?? "",
-                Fornecedor = l.Fornecedor,
-                Marca = l.MarcaPeca?.Trim() ?? "",
-                Modelo = l.ModeloNome ?? "",
-                Cor = l.Cor,
-                GarantiaMeses = l.GarantiaMeses,
-                GarantiaAte = l.DataVencimentoGarantia.Year >= 2000
-                    ? l.DataVencimentoGarantia.ToString("dd/MM/yyyy")
-                    : "",
-                Entrada = l.DataEntrada.ToString("dd/MM/yyyy"),
-                Restante = l.QuantidadeRestante,
-                Inicial = l.QuantidadeInicial,
-                Custo = l.CustoUnitario,
-                Fechado = l.QuantidadeRestante <= 0,
-                Validado = item.LotesOk.Any(o => o.LoteId == l.Id && o.Quantidade == l.QuantidadeRestante),
+                var ok = item.LotesOk.FirstOrDefault(o => o.LoteId == l.Id && o.Quantidade == l.QuantidadeRestante);
+                return new InventarioLoteLinha
+                {
+                    Id = l.Id ?? "",
+                    Pedido = l.NumeroPedido?.Trim() ?? "",
+                    Fornecedor = l.Fornecedor,
+                    Marca = l.MarcaPeca?.Trim() ?? "",
+                    Modelo = l.ModeloNome ?? "",
+                    Cor = l.Cor,
+                    GarantiaMeses = l.GarantiaMeses,
+                    GarantiaAte = l.DataVencimentoGarantia.Year >= 2000
+                        ? l.DataVencimentoGarantia.ToString("dd/MM/yyyy")
+                        : "",
+                    Entrada = l.DataEntrada.ToString("dd/MM/yyyy"),
+                    Restante = l.QuantidadeRestante,
+                    Inicial = l.QuantidadeInicial,
+                    Custo = l.CustoUnitario,
+                    Fechado = l.QuantidadeRestante <= 0,
+                    Validado = ok is not null,
+                    ValidadoPor = ok?.UsuarioNome ?? "",
+                };
             }).ToList(),
         };
     }
@@ -667,7 +711,7 @@ public class InventarioService : IInventarioService
         var etapas = await ListarEtapasAsync(inv.Id!);
         var saldo = await SaldosAsync();
         var participante = inv.Status == "aberto";
-        var minha = etapas.FirstOrDefault(e => e.Status == "em_andamento" && e.ResponsavelId == usuarioId);
+        var minha = etapas.FirstOrDefault(e => e.Status == "em_andamento" && EstaContando(e, usuarioId));
         if (minha is not null && !TemPendencia(minha, saldo))
         {
             minha.Status = "fechada";
@@ -677,8 +721,12 @@ public class InventarioService : IInventarioService
         }
         var fechadas = etapas.Count(e => e.Status == "fechada");
         var abertas = etapas.Count(e => e.Status != "fechada");
+        var emCurso = etapas
+            .Where(e => e.Status == "em_andamento" && TemPendencia(e, saldo))
+            .OrderBy(e => e.Ordem)
+            .FirstOrDefault();
         var sugestao = minha is null && inv.Status == "aberto" && participante
-            ? Sugerir(etapas, usuarioId, saldo)
+            ? emCurso ?? Sugerir(etapas, usuarioId, saldo)
             : null;
         var estoquePendente = etapas.Any(e => TemPendencia(e, saldo));
         var zerosFinais = !estoquePendente
@@ -691,14 +739,21 @@ public class InventarioService : IInventarioService
                 .ToList()
             : [];
         string? mensagem = null;
-        if (inv.Status == "aberto" && participante && minha is null && sugestao is null && zerosFinais.Count == 0)
+        var contandoAgora = PessoasContando(etapas);
+        if (inv.Status == "aberto" && participante && minha is null && contandoAgora >= LimiteContadores)
+            mensagem = "Já há 3 pessoas contando. Espere alguém sair para entrar.";
+        else if (inv.Status == "aberto" && participante && minha is null && sugestao is null && zerosFinais.Count == 0)
         {
             mensagem = etapas.Any(e => e.Status == "em_andamento")
                 ? "Você terminou o que estava livre. O inventário segue com outra pessoa."
                 : "Tudo contado. Aguardando o admin finalizar.";
         }
 
-        var livres = etapas.Where(e => e.Status == "pendente" && (!estoquePendente || TemPendencia(e, saldo))).OrderBy(e => e.Ordem).ToList();
+        var livres = etapas
+            .Where(e => (e.Status == "pendente" || e.Status == "em_andamento") && (!estoquePendente || TemPendencia(e, saldo)))
+            .OrderBy(e => e.Status == "em_andamento" ? 0 : 1)
+            .ThenBy(e => e.Ordem)
+            .ToList();
         if (sugestao is not null)
         {
             livres = livres
@@ -716,8 +771,10 @@ public class InventarioService : IInventarioService
             Aberto = MapAberto(inv),
             Finalizados = finalizados.Select(Resumo).ToList(),
             Mensagem = mensagem,
-            Sugestao = sugestao is null ? null : MapCard(sugestao),
-            Livres = livres.Select(MapCard).ToList(),
+            ContandoAgora = contandoAgora,
+            LimiteContando = LimiteContadores,
+            Sugestao = sugestao is null ? null : MapCard(sugestao, saldo),
+            Livres = livres.Select(e => MapCard(e, saldo)).ToList(),
             Contagem = minha is not null
                 ? await MapContagemAsync(minha, saldo)
                 : zerosFinais.Count == 0 || etapas.Any(e => e.Status == "em_andamento")
@@ -1139,6 +1196,7 @@ public class InventarioService : IInventarioService
             Titulo = etapa.Titulo,
             Telas = etapa.Grupo == "telas",
             Baterias = etapa.Grupo == "baterias",
+            Contando = ContadoresDe(etapa).Select(p => p.Nome).Where(n => !string.IsNullOrWhiteSpace(n)).ToList(),
             Fase = atual is null ? "zerados" : "contando",
             Faltam = comEstoque.Count,
             Atual = atual is null ? null : MapLinha(atual, saldo, null),
@@ -1267,7 +1325,7 @@ public class InventarioService : IInventarioService
                                 Id = e.Id!,
                                 Titulo = e.Titulo,
                                 Status = e.Status,
-                                ResponsavelNome = e.ResponsavelNome,
+                                ResponsavelNome = NomesContando(e),
                                 Desde = Texto(e.IniciadaEm),
                                 FechadaEm = Texto(e.FechadaEm),
                                 Diferencas = diffs,
@@ -1353,13 +1411,82 @@ public class InventarioService : IInventarioService
         Participantes = inv.Participantes,
     };
 
-    private static InventarioEtapaCard MapCard(InventarioEtapaData etapa) => new()
+    private static InventarioEtapaCard MapCard(InventarioEtapaData etapa, SaldoCache saldo)
     {
-        Id = etapa.Id!,
-        Titulo = etapa.Titulo,
-        Marca = etapa.Marca,
-        Grupo = InventarioOrdem.RotuloGrupo(etapa.Grupo),
-    };
+        var lotes = new List<InventarioLoteEscolha>();
+        foreach (var item in etapa.Itens.Where(i => i.Modelos.Count > 0).OrderBy(i => i.Ordem))
+        {
+            item.LotesOk ??= [];
+            foreach (var lote in LotesVisiveis(saldo.Lotes(item)))
+            {
+                var ok = item.LotesOk.FirstOrDefault(o => o.LoteId == lote.Id && o.Quantidade == lote.QuantidadeRestante);
+                lotes.Add(new InventarioLoteEscolha
+                {
+                    Peca = NomePeca(item),
+                    ItemId = item.Id,
+                    Pedido = lote.NumeroPedido?.Trim() ?? "",
+                    Entrada = lote.DataEntrada.ToString("dd/MM/yyyy"),
+                    Restante = lote.QuantidadeRestante,
+                    ValidadoPor = string.IsNullOrWhiteSpace(ok?.UsuarioNome) ? null : ok!.UsuarioNome,
+                });
+            }
+        }
+        return new InventarioEtapaCard
+        {
+            Id = etapa.Id!,
+            Titulo = etapa.Titulo,
+            Marca = etapa.Marca,
+            Grupo = InventarioOrdem.RotuloGrupo(etapa.Grupo),
+            EmAndamento = etapa.Status == "em_andamento",
+            Contando = ContadoresDe(etapa).Select(p => p.Nome).Where(n => !string.IsNullOrWhiteSpace(n)).ToList(),
+            Lotes = lotes,
+        };
+    }
+
+    private const int LimiteContadores = 3;
+
+    private static List<InventarioPessoa> ContadoresDe(InventarioEtapaData etapa)
+    {
+        etapa.Contadores ??= [];
+        if (etapa.Contadores.Count > 0) return etapa.Contadores;
+        if (string.IsNullOrWhiteSpace(etapa.ResponsavelId)) return [];
+        return [new InventarioPessoa { Id = etapa.ResponsavelId, Nome = etapa.ResponsavelNome ?? "" }];
+    }
+
+    private static bool EstaContando(InventarioEtapaData etapa, string usuarioId) =>
+        ContadoresDe(etapa).Any(p => string.Equals(p.Id, usuarioId, StringComparison.OrdinalIgnoreCase));
+
+    private static int PessoasContando(IEnumerable<InventarioEtapaData> etapas) =>
+        etapas.Where(e => e.Status == "em_andamento")
+            .SelectMany(ContadoresDe)
+            .Select(p => p.Id)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+
+    private static string? NomesContando(InventarioEtapaData etapa)
+    {
+        var nomes = ContadoresDe(etapa).Select(p => p.Nome).Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
+        if (nomes.Count > 0) return string.Join(", ", nomes);
+        return etapa.ResponsavelNome;
+    }
+
+    private async Task<InventarioEtapaData?> EtapaEmAndamentoDoUsuarioAsync(string inventarioId, string usuarioId)
+    {
+        var etapas = await ListarEtapasAsync(inventarioId);
+        return etapas.FirstOrDefault(e => e.Status == "em_andamento" && EstaContando(e, usuarioId));
+    }
+
+    private static List<LoteEstoque> LotesVisiveis(IEnumerable<LoteEstoque> origem)
+    {
+        var ordenados = origem
+            .OrderByDescending(l => l.DataEntrada)
+            .ThenByDescending(l => l.CriadoEm)
+            .ToList();
+        return ordenados.Where(l => l.QuantidadeRestante > 0)
+            .Concat(ordenados.Where(l => l.QuantidadeRestante <= 0).Take(5))
+            .ToList();
+    }
 
     private static InventarioContagemResumo MapContagem(InventarioContagem c) => new()
     {
@@ -1422,6 +1549,8 @@ public class InventarioPainel
     public InventarioAberto? Aberto { get; set; }
     public List<InventarioResumo> Finalizados { get; set; } = [];
     public string? Mensagem { get; set; }
+    public int ContandoAgora { get; set; }
+    public int LimiteContando { get; set; } = 3;
     public InventarioEtapaCard? Sugestao { get; set; }
     public List<InventarioEtapaCard> Livres { get; set; } = [];
     public InventarioContagemView? Contagem { get; set; }
@@ -1458,6 +1587,19 @@ public class InventarioEtapaCard
     public string Titulo { get; set; } = "";
     public string Marca { get; set; } = "";
     public string Grupo { get; set; } = "";
+    public bool EmAndamento { get; set; }
+    public List<string> Contando { get; set; } = [];
+    public List<InventarioLoteEscolha> Lotes { get; set; } = [];
+}
+
+public class InventarioLoteEscolha
+{
+    public string Peca { get; set; } = "";
+    public string ItemId { get; set; } = "";
+    public string Pedido { get; set; } = "";
+    public string Entrada { get; set; } = "";
+    public int Restante { get; set; }
+    public string? ValidadoPor { get; set; }
 }
 
 public class InventarioProgresso
@@ -1475,6 +1617,7 @@ public class InventarioContagemView
     public string Titulo { get; set; } = "";
     public bool Telas { get; set; }
     public bool Baterias { get; set; }
+    public List<string> Contando { get; set; } = [];
     public List<InventarioGradeTipo> Grade { get; set; } = [];
     public string Fase { get; set; } = "contando";
     public int Faltam { get; set; }
@@ -1586,6 +1729,7 @@ public class InventarioLoteLinha
     public decimal Custo { get; set; }
     public bool Fechado { get; set; }
     public bool Validado { get; set; }
+    public string ValidadoPor { get; set; } = "";
 }
 
 public class InventarioOsOpcao

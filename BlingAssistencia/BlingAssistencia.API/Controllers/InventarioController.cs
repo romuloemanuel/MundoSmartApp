@@ -50,6 +50,10 @@ public class InventarioController : ControllerBase
     public Task<IActionResult> Devolver(string id, string etapaId) =>
         Exec(() => _svc.DevolverAsync(id, etapaId, UsuarioId(), true));
 
+    [HttpPost("{id}/etapas/{etapaId}/sair")]
+    public Task<IActionResult> Sair(string id, string etapaId) =>
+        Exec(() => _svc.SairAsync(id, etapaId, UsuarioId(), EhAdmin()));
+
     [HttpPost("{id}/etapas/{etapaId}/reabrir")]
     [Authorize(Roles = AppRoles.AdminOuRoot)]
     public Task<IActionResult> Reabrir(string id, string etapaId) =>

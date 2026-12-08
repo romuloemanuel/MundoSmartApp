@@ -85,6 +85,9 @@ public class InventarioEtapaData
     [BsonElement("responsavelNome")]
     public string? ResponsavelNome { get; set; }
 
+    [BsonElement("contadores")]
+    public List<InventarioPessoa> Contadores { get; set; } = [];
+
     [BsonElement("iniciadaEm")]
     public DateTime? IniciadaEm { get; set; }
 

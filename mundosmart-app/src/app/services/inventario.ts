@@ -27,11 +27,23 @@ export interface InventarioAberto {
   participantes: InventarioPessoa[];
 }
 
+export interface InventarioLoteEscolha {
+  peca: string;
+  itemId: string;
+  pedido: string;
+  entrada: string;
+  restante: number;
+  validadoPor?: string;
+}
+
 export interface InventarioEtapaCard {
   id: string;
   titulo: string;
   marca: string;
   grupo: string;
+  emAndamento: boolean;
+  contando: string[];
+  lotes: InventarioLoteEscolha[];
 }
 
 export interface InventarioLinha {
@@ -57,6 +69,7 @@ export interface InventarioContagem {
   titulo: string;
   telas: boolean;
   baterias: boolean;
+  contando: string[];
   grade: InventarioGradeTipo[];
   fase: 'contando' | 'zerados';
   faltam: number;
@@ -110,6 +123,8 @@ export interface InventarioPainel {
   aberto?: InventarioAberto;
   finalizados: InventarioResumo[];
   mensagem?: string;
+  contandoAgora: number;
+  limiteContando: number;
   sugestao?: InventarioEtapaCard;
   livres: InventarioEtapaCard[];
   contagem?: InventarioContagem;
@@ -152,6 +167,7 @@ export interface InventarioLoteLinha {
   custo: number;
   fechado: boolean;
   validado: boolean;
+  validadoPor?: string;
 }
 
 export interface InventarioLotes {
@@ -237,6 +253,10 @@ export class InventarioService {
 
   devolver(inventarioId: string, etapaId: string): Observable<InventarioPainel> {
     return this.http.post<InventarioPainel>(`${this.base}/${inventarioId}/etapas/${etapaId}/devolver`, {});
+  }
+
+  sair(inventarioId: string, etapaId: string): Observable<InventarioPainel> {
+    return this.http.post<InventarioPainel>(`${this.base}/${inventarioId}/etapas/${etapaId}/sair`, {});
   }
 
   reabrir(inventarioId: string, etapaId: string): Observable<InventarioPainel> {

@@ -302,6 +302,19 @@ export class InventarioPage implements OnInit {
     return tipo.lotes.filter(l => l.validado).length;
   }
 
+  validadores(tipo: InventarioGradeTipo): string {
+    const nomes = [...new Set(tipo.lotes.map(l => l.validadoPor).filter((nome): nome is string => !!nome))];
+    return nomes.length ? `Validado por ${nomes.join(', ')}` : '';
+  }
+
+  nomes(lista: string[] | undefined): string {
+    return (lista ?? []).filter(nome => !!nome).join(', ');
+  }
+
+  lotesPendentes(etapa: { lotes?: { validadoPor?: string }[] } | null | undefined): number {
+    return (etapa?.lotes ?? []).filter(l => !l.validadoPor).length;
+  }
+
   loteZeradoSeguinte(lotes: InventarioLoteLinha[], indice: number): boolean {
     const lote = lotes[indice];
     if (!lote || lote.restante > 0 || indice === 0) return false;
@@ -745,6 +758,24 @@ export class InventarioPage implements OnInit {
       error: err => {
         this.salvando = false;
         this.erroGeral = this.mensagem(err, 'Não foi possível finalizar.');
+      },
+    });
+  }
+
+  sair(): void {
+    const id = this.painel?.aberto?.id;
+    const etapaId = this.contagem?.etapaId;
+    if (!id || !etapaId || etapaId === 'final') return;
+    this.salvando = true;
+    this.erroGeral = '';
+    this.inventario.sair(id, etapaId).subscribe({
+      next: p => {
+        this.salvando = false;
+        this.aplicar(p, false);
+      },
+      error: err => {
+        this.salvando = false;
+        this.erroGeral = this.mensagem(err, 'Não foi possível sair da contagem.');
       },
     });
   }

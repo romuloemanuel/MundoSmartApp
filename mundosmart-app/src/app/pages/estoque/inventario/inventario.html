@@ -71,6 +71,10 @@
             <strong>{{ c.titulo }}</strong>
             <span *ngIf="c.fase === 'contando'">{{ textoFaltam(c.faltam) }}</span>
           </div>
+          <p class="sistema" *ngIf="c.contando?.length">
+            Contando agora: {{ nomes(c.contando) }}. Até {{ p.limiteContando || 3 }} pessoas ao mesmo tempo.
+            <button type="button" class="link" *ngIf="c.etapaId !== 'final'" (click)="sair()" [disabled]="salvando">Sair da contagem</button>
+          </p>
           <p class="aviso" *ngIf="aviso">{{ aviso }}</p>
           <p class="erro" *ngIf="erroSalvar">{{ erroSalvar }}</p>
 
@@ -140,6 +144,7 @@
                         Contada: {{ linha.tipo.encontrada }}
                         <span *ngIf="linha.tipo.diferenca"> · Alterada</span>
                       </div>
+                      <div class="sistema" *ngIf="validadores(linha.tipo) as quem">{{ quem }}</div>
                     </td>
                     <td>{{ fornecedorGrade(linha.tipo) || '—' }}</td>
                     <td>{{ linha.modelo }}</td>
@@ -208,9 +213,10 @@
                           [disabled]="salvando || lote.validado"
                           [attr.aria-pressed]="lote.validado"
                           [attr.aria-label]="lote.validado ? 'Lote confirmado' : 'Concordo que este lote está certo'"
-                          [title]="lote.validado ? 'Lote confirmado' : 'Clique para concordar que este lote está certo'"
+                          [title]="lote.validado ? 'Validado por ' + (lote.validadoPor || 'alguém') : 'Clique para concordar que este lote está certo'"
                           (click)="marcarOk(lote, tipo.itemId)"
                         >✓</button>
+                        <span class="quem-lote" *ngIf="lote.validadoPor">{{ lote.validadoPor }}</span>
                         <button type="button" (click)="abrirEdicaoLote(lote.id, tipo.itemId)" [disabled]="salvando">Editar</button>
                       </td>
                     </tr>
@@ -459,18 +465,40 @@
             <div class="titulo">{{ etapaEncerrada }}</div>
           </div>
           <div class="cartao-etapa" *ngIf="p.sugestao as sugestao">
-            <h2>Próxima etapa</h2>
+            <h2>{{ sugestao.emAndamento ? 'Etapa em contagem' : 'Próxima etapa' }}</h2>
             <div class="titulo">{{ sugestao.titulo }}</div>
-            <button type="button" (click)="comecar(sugestao.id)" [disabled]="salvando">Começar</button>
+            <p class="sistema">{{ p.contandoAgora || 0 }} de {{ p.limiteContando || 3 }} pessoas contando.</p>
+            <p class="aviso" *ngIf="p.mensagem">{{ p.mensagem }}</p>
+            <p class="sistema" *ngIf="sugestao.contando?.length">Nesta etapa: {{ nomes(sugestao.contando) }}</p>
+            <p class="sistema" *ngIf="lotesPendentes(sugestao) as faltam">{{ faltam }} lotes ainda sem validação. Escolha um ao entrar.</p>
+            <ul class="lotes-escolha" *ngIf="sugestao.lotes?.length">
+              <li *ngFor="let lote of sugestao.lotes">
+                <span>{{ lote.peca }} · {{ lote.pedido || 'sem pedido' }} · saldo {{ lote.restante }}</span>
+                <span class="quem-lote" *ngIf="lote.validadoPor">Validado por {{ lote.validadoPor }}</span>
+              </li>
+            </ul>
+            <p class="sistema" *ngIf="!sugestao.lotes?.length">Esta etapa não tem lote. A contagem é pela quantidade.</p>
+            <button type="button" (click)="comecar(sugestao.id)" [disabled]="salvando || (p.contandoAgora || 0) >= (p.limiteContando || 3)">
+              {{ sugestao.emAndamento ? 'Entrar e escolher um lote' : 'Começar e escolher um lote' }}
+            </button>
             <button type="button" class="link" (click)="escolhendo = !escolhendo">Escolher outra etapa</button>
           </div>
           <p *ngIf="!p.sugestao && p.mensagem">{{ p.mensagem }}</p>
-          <ul class="fila" *ngIf="escolhendo">
-            <li *ngFor="let etapa of p.livres">
-              <span>{{ etapa.titulo }}</span>
-              <button type="button" (click)="comecar(etapa.id)" [disabled]="salvando">Começar</button>
-            </li>
-          </ul>
+          <div class="fila-etapas" *ngIf="escolhendo">
+            <article class="cartao-etapa" *ngFor="let etapa of p.livres">
+              <div class="titulo">{{ etapa.titulo }}</div>
+              <p class="sistema" *ngIf="etapa.contando?.length">Nesta etapa: {{ nomes(etapa.contando) }}</p>
+              <ul class="lotes-escolha" *ngIf="etapa.lotes?.length">
+                <li *ngFor="let lote of etapa.lotes">
+                  <span>{{ lote.peca }} · {{ lote.pedido || 'sem pedido' }} · saldo {{ lote.restante }}</span>
+                  <span class="quem-lote" *ngIf="lote.validadoPor">Validado por {{ lote.validadoPor }}</span>
+                </li>
+              </ul>
+              <button type="button" (click)="comecar(etapa.id)" [disabled]="salvando || (p.contandoAgora || 0) >= (p.limiteContando || 3)">
+                {{ etapa.emAndamento ? 'Entrar' : 'Começar' }}
+              </button>
+            </article>
+          </div>
         </ng-template>
       </section>
 
