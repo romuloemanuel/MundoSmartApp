@@ -87,6 +87,10 @@ public class InventarioController : ControllerBase
     public Task<IActionResult> RetirarLote(string id, string itemId, string loteId, [FromBody] RetirarLoteRequest body) =>
         Exec(() => _svc.RetirarDoLoteAsync(id, itemId, loteId, body.OsId, UsuarioId(), UsuarioNome()));
 
+    [HttpPost("{id}/etapas/{etapaId}/zeradas/validar")]
+    public Task<IActionResult> ValidarZeradas(string id, string etapaId) =>
+        Exec(() => _svc.ValidarZeradasAsync(id, etapaId, UsuarioId(), UsuarioNome(), EhAdmin()));
+
     [HttpPost("{id}/etapas/{etapaId}/zerados")]
     public Task<IActionResult> Zerados(string id, string etapaId) =>
         Exec(() => _svc.ConfirmarZeradosAsync(id, etapaId, UsuarioId(), UsuarioNome(), EhAdmin()));

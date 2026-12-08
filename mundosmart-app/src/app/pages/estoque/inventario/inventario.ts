@@ -70,6 +70,7 @@ export class InventarioPage implements OnInit {
   gradeModelos: { modelo: string; tipos: InventarioGradeTipo[] }[] = [];
   modelosGrade: string[] = [];
   readonly gridGrade = new GridPaginationState();
+  readonly gridFeitas = new GridPaginationState();
   filtroGradeTexto = '';
   filtroGradeModelo = '';
   ordenacaoGrade: 'peca' | 'fornecedor' | 'modelo' | 'estoque' = 'peca';
@@ -114,7 +115,7 @@ export class InventarioPage implements OnInit {
   }
 
   textoFaltam(n: number): string {
-    return n === 1 ? 'Falta 1 peça com estoque' : `Faltam ${n} peças com estoque`;
+    return n === 1 ? 'Falta 1 peça' : `Faltam ${n} peças`;
   }
 
   carregar(): void {
@@ -233,7 +234,12 @@ export class InventarioPage implements OnInit {
   limparFiltroGrade(): void {
     this.filtroGradeTexto = '';
     this.filtroGradeModelo = '';
+    this.resetGrade();
+  }
+
+  resetGrade(): void {
     this.gridGrade.reset();
+    this.gridFeitas.reset();
   }
 
   get filtrosGradeAtivos(): number {
@@ -255,6 +261,22 @@ export class InventarioPage implements OnInit {
       .sort((a, b) => dir * this.compararGrade(a, b));
   }
 
+  get pecasAConferir(): { modelo: string; tipo: InventarioGradeTipo }[] {
+    return this.pecasFiltradas.filter(linha => !linha.tipo.feito && linha.tipo.total > 0);
+  }
+
+  get pecasZeradas(): { modelo: string; tipo: InventarioGradeTipo }[] {
+    return this.pecasFiltradas.filter(linha => !linha.tipo.feito && linha.tipo.total <= 0);
+  }
+
+  get pecasFeitas(): { modelo: string; tipo: InventarioGradeTipo }[] {
+    return this.pecasFiltradas.filter(linha => linha.tipo.feito);
+  }
+
+  get pecasFeitasPagina(): { modelo: string; tipo: InventarioGradeTipo }[] {
+    return this.gridFeitas.paginate(this.pecasFeitas);
+  }
+
   get pecasPagina(): { modelo: string; tipo: InventarioGradeTipo }[] {
     return this.gridGrade.paginate(this.pecasFiltradas);
   }
@@ -266,7 +288,7 @@ export class InventarioPage implements OnInit {
       this.ordenacaoGrade = campo;
       this.ordenacaoGradeDir = 'asc';
     }
-    this.gridGrade.reset();
+    this.resetGrade();
   }
 
   colunaOrdenadaGrade(campo: typeof this.ordenacaoGrade): boolean {
@@ -296,6 +318,25 @@ export class InventarioPage implements OnInit {
 
   fornecedorGrade(tipo: InventarioGradeTipo): string {
     return tipo.lotes[0]?.marca || tipo.lotes[0]?.fornecedor || '';
+  }
+
+  validarZeradas(): void {
+    const id = this.painel?.aberto?.id;
+    const etapaId = this.contagem?.etapaId;
+    if (!id || !etapaId || etapaId === 'final' || !this.pecasZeradas.length) return;
+    this.salvando = true;
+    this.erroSalvar = '';
+    this.inventario.validarZeradas(id, etapaId).subscribe({
+      next: p => {
+        this.salvando = false;
+        this.aviso = 'Zeradas validadas';
+        this.aplicar(p, false);
+      },
+      error: err => {
+        this.salvando = false;
+        this.erroSalvar = this.mensagem(err, 'Não foi possível validar as zeradas.');
+      },
+    });
   }
 
   lotesConferidosDa(tipo: InventarioGradeTipo): number {
@@ -1005,6 +1046,7 @@ export class InventarioPage implements OnInit {
     const tituloAberto = this.contagem?.titulo ?? null;
     const tinhaEtapa = !!this.contagem;
     this.etapaEncerrada = tinhaEtapa && !p.contagem ? tituloAberto : null;
+    if (this.etapaEncerrada) this.fecharLotes();
     this.painel = p;
     this.gradeModelos = this.agruparGrade(p.contagem?.grade ?? []);
     this.modelosGrade = this.gradeModelos.map(g => g.modelo).filter(nome => !!nome);

@@ -36,7 +36,7 @@
           <tr *ngIf="p.aberto as aberto">
             <td>
               <strong>{{ aberto.nome }}</strong>
-              <div class="sistema" *ngIf="p.progresso as prog">{{ prog.fechadas }} de {{ prog.total }} etapas</div>
+              <div class="sistema" *ngIf="p.progresso as prog">{{ prog.fechadas }} de {{ prog.total }} etapas concluídas</div>
             </td>
             <td>Aberto</td>
             <td>{{ aberto.abertoEm }}</td>
@@ -84,30 +84,48 @@
                 class="filtro-wide"
                 type="search"
                 [(ngModel)]="filtroGradeTexto"
-                (ngModelChange)="gridGrade.reset()"
+                (ngModelChange)="resetGrade()"
                 placeholder="Peça, fornecedor ou modelo"
               />
-              <select [(ngModel)]="filtroGradeModelo" (ngModelChange)="gridGrade.reset()">
+              <select [(ngModel)]="filtroGradeModelo" (ngModelChange)="resetGrade()">
                 <option value="">Modelo (todos)</option>
                 <option *ngFor="let modelo of modelosGrade" [value]="modelo">{{ modelo }}</option>
               </select>
               <button type="button" class="btn-limpar" *ngIf="filtrosGradeAtivos" (click)="limparFiltroGrade()">Limpar</button>
             </div>
-            <app-grid-paginator
-              *ngIf="pecasFiltradas.length"
-              [total]="pecasFiltradas.length"
-              [page]="gridGrade.page"
-              [pageSize]="gridGrade.pageSize"
-              (pageChange)="gridGrade.onPageChange($event)"
-              (pageSizeChange)="gridGrade.onPageSizeChange($event)"
-            />
             <div class="decisao" *ngIf="decisao as d">
               <p>Sistema: {{ d.sistema }} · Contado: {{ d.encontrada }}</p>
               <button type="button" (click)="decidir(true)" [disabled]="salvando">Ajustar o estoque para a quantidade contada</button>
               <button type="button" class="secundario" (click)="decidir(false)" [disabled]="salvando">Manter o sistema e só anotar</button>
             </div>
             <p class="sistema" *ngIf="gradeModelos.length && !pecasFiltradas.length">Nenhuma peça com esse filtro.</p>
-            <table class="data-grid grade-tabela" *ngIf="pecasPagina.length">
+
+            <section class="grade-secao" *ngIf="pecasAConferir.length">
+              <h3>Com estoque</h3>
+              <ng-container *ngTemplateOutlet="gradeTabela; context: { $implicit: pecasAConferir }"></ng-container>
+            </section>
+
+            <section class="grade-secao zeradas" *ngIf="pecasZeradas.length">
+              <h3>Zeradas</h3>
+              <p class="sistema">Estas peças não têm saldo. Dá para validar todas de uma vez.</p>
+              <button type="button" (click)="validarZeradas()" [disabled]="salvando">Validar todas as zeradas</button>
+              <ng-container *ngTemplateOutlet="gradeTabela; context: { $implicit: pecasZeradas }"></ng-container>
+            </section>
+
+            <section class="grade-secao feitas" *ngIf="pecasFeitas.length">
+              <h3>Conferidas</h3>
+              <app-grid-paginator
+                [total]="pecasFeitas.length"
+                [page]="gridFeitas.page"
+                [pageSize]="gridFeitas.pageSize"
+                (pageChange)="gridFeitas.onPageChange($event)"
+                (pageSizeChange)="gridFeitas.onPageSizeChange($event)"
+              />
+              <ng-container *ngTemplateOutlet="gradeTabela; context: { $implicit: pecasFeitasPagina }"></ng-container>
+            </section>
+
+            <ng-template #gradeTabela let-linhas>
+            <table class="data-grid grade-tabela" *ngIf="linhas.length">
               <thead>
                 <tr>
                   <th>
@@ -134,7 +152,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let linha of pecasPagina; trackBy: linhaGrade">
+                <tr *ngFor="let linha of linhas; trackBy: linhaGrade">
                     <td>
                       <strong>{{ linha.tipo.rotulo }}</strong>
                       <div class="sistema" *ngIf="linha.tipo.lotes.length">
@@ -161,6 +179,7 @@
                 </tr>
               </tbody>
             </table>
+            </ng-template>
 
             <app-item-pedido-lote-modal
               [aberto]="!!tipoAberto"
@@ -459,10 +478,21 @@
           </ng-container>
         </ng-container>
 
+        <section class="concluidas" *ngIf="p.concluidas?.length">
+          <h2>Etapas concluídas</h2>
+          <ul>
+            <li *ngFor="let etapa of p.concluidas">
+              <strong>{{ etapa.titulo }}</strong>
+              <span>Concluída<span *ngIf="etapa.fechadaEm"> em {{ etapa.fechadaEm }}</span><span *ngIf="etapa.contando?.length"> · {{ nomes(etapa.contando) }}</span></span>
+            </li>
+          </ul>
+        </section>
+
         <ng-template #semEtapa>
-          <div class="cartao-etapa" *ngIf="etapaEncerrada">
-            <h2>Etapa fechada</h2>
+          <div class="cartao-etapa concluida" *ngIf="etapaEncerrada">
+            <h2>Etapa concluída</h2>
             <div class="titulo">{{ etapaEncerrada }}</div>
+            <p>Todos os lotes desta etapa foram conferidos. Ela saiu da fila.</p>
           </div>
           <div class="cartao-etapa" *ngIf="p.sugestao as sugestao">
             <h2>{{ sugestao.emAndamento ? 'Etapa em contagem' : 'Próxima etapa' }}</h2>

@@ -24,6 +24,7 @@ public interface IInventarioService
     Task<InventarioLotesResposta> IncluirNoLoteAsync(string inventarioId, string itemId, string loteId, string usuarioId, string usuarioNome);
     Task<InventarioLotesResposta> DiminuirLoteAsync(string inventarioId, string itemId, string loteId, string usuarioId, string usuarioNome);
     Task<InventarioPainel> ValidarLoteAsync(string inventarioId, string itemId, string loteId, string usuarioId, string usuarioNome, bool admin);
+    Task<InventarioPainel> ValidarZeradasAsync(string inventarioId, string etapaId, string usuarioId, string usuarioNome, bool admin);
     Task<InventarioLotesResposta> RetirarDoLoteAsync(string inventarioId, string itemId, string loteId, string osId, string usuarioId, string usuarioNome);
     Task<InventarioPainel> ConfirmarZeradosAsync(string inventarioId, string etapaId, string usuarioId, string usuarioNome, bool admin);
     Task<InventarioPainel> AlterarForaAsync(string modeloId, bool fora, string usuarioId, bool admin);
@@ -490,6 +491,64 @@ public class InventarioService : IInventarioService
         return await PainelAsync(usuarioId, admin);
     }
 
+    public async Task<InventarioPainel> ValidarZeradasAsync(string inventarioId, string etapaId, string usuarioId, string usuarioNome, bool admin)
+    {
+        var inv = await ObterAbertoAsync(inventarioId);
+        var etapa = await EtapaEmAndamentoDoUsuarioAsync(inv.Id!, usuarioId)
+            ?? throw new ArgumentException("Você não tem etapa aberta.");
+        if (!string.Equals(etapa.Id, etapaId, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Essa etapa não é a sua contagem.");
+
+        var saldo = await SaldosAsync();
+        var agora = HorarioBrasil.Agora;
+        var marcou = 0;
+        foreach (var item in etapa.Itens.Where(i => i.Modelos.Count > 0 && Pendente(i, etapa.Rodada) && saldo.Quantidade(i) <= 0))
+        {
+            var visiveis = LotesVisiveis(saldo.Lotes(item));
+            item.LotesOk ??= [];
+            foreach (var lote in visiveis.Where(l => l.QuantidadeRestante <= 0 && !string.IsNullOrWhiteSpace(l.Id)))
+            {
+                if (item.LotesOk.Any(x => x.LoteId == lote.Id && x.Quantidade == lote.QuantidadeRestante)) continue;
+                item.LotesOk.RemoveAll(x => x.LoteId == lote.Id);
+                item.LotesOk.Add(new InventarioLoteOk
+                {
+                    LoteId = lote.Id!,
+                    Quantidade = lote.QuantidadeRestante,
+                    UsuarioId = usuarioId,
+                    UsuarioNome = usuarioNome,
+                    Em = agora,
+                });
+                marcou++;
+            }
+
+            var todosOk = visiveis.Count > 0 && visiveis.All(l =>
+                item.LotesOk.Any(x => x.LoteId == l.Id && x.Quantidade == l.QuantidadeRestante));
+            if (visiveis.Count == 0 || todosOk)
+            {
+                item.Contagens.Add(new InventarioContagem
+                {
+                    UsuarioId = usuarioId,
+                    UsuarioNome = usuarioNome,
+                    Em = agora,
+                    Rodada = etapa.Rodada,
+                    QuantidadeSistema = 0,
+                    QuantidadeEncontrada = 0,
+                    Diferenca = 0,
+                    Ajustado = false,
+                    Origem = visiveis.Count == 0 ? "grupo" : "lotes",
+                });
+                marcou++;
+            }
+        }
+
+        if (marcou == 0)
+            throw new ArgumentException("Não há peça zerada para validar.");
+
+        FecharSeCompleta(etapa, saldo);
+        await _etapas.ReplaceOneAsync(x => x.Id == etapa.Id, etapa);
+        return await PainelAsync(usuarioId, admin);
+    }
+
     public async Task<InventarioLotesResposta> RetirarDoLoteAsync(string inventarioId, string itemId, string loteId, string osId, string usuarioId, string usuarioNome)
     {
         var (etapa, item) = await EtapaDoItemAsync(inventarioId, itemId, usuarioId);
@@ -775,6 +834,11 @@ public class InventarioService : IInventarioService
             LimiteContando = LimiteContadores,
             Sugestao = sugestao is null ? null : MapCard(sugestao, saldo),
             Livres = livres.Select(e => MapCard(e, saldo)).ToList(),
+            Concluidas = etapas
+                .Where(e => e.Status == "fechada")
+                .OrderByDescending(e => e.FechadaEm)
+                .Select(MapConcluida)
+                .ToList(),
             Contagem = minha is not null
                 ? await MapContagemAsync(minha, saldo)
                 : zerosFinais.Count == 0 || etapas.Any(e => e.Status == "em_andamento")
@@ -1059,8 +1123,6 @@ public class InventarioService : IInventarioService
             grupos.Add((aparelho, [], new InventarioOrdem.ChaveModelo(0, etapa.Marca, 0, etapa.Linha, 0, 0, aparelho)));
         }
 
-        var aindaTemEstoque = etapa.Itens.Any(i =>
-            i.Modelos.Count > 0 && Pendente(i, etapa.Rodada) && saldo.Quantidade(i) > 0);
         var grade = new List<InventarioGradeTipo>();
         foreach (var grupo in grupos)
         {
@@ -1080,7 +1142,7 @@ public class InventarioService : IInventarioService
                 foreach (var item in itens)
                 {
                     var lotes = await MontarLotesAsync(item);
-                    if (saldo.Quantidade(item) <= 0 && (aindaTemEstoque || lotes.Lotes.Count == 0)) continue;
+                    if (saldo.Quantidade(item) <= 0 && lotes.Lotes.Count == 0) continue;
                     var ultima = UltimaRodada(item, etapa.Rodada);
                     var feito = ultima is not null;
                     grade.Add(new InventarioGradeTipo
@@ -1103,13 +1165,11 @@ public class InventarioService : IInventarioService
 
     private async Task<List<InventarioGradeTipo>> MontarGradePecasAsync(InventarioEtapaData etapa, SaldoCache saldo)
     {
-        var aindaTemEstoque = etapa.Itens.Any(i =>
-            i.Modelos.Count > 0 && Pendente(i, etapa.Rodada) && saldo.Quantidade(i) > 0);
         var grade = new List<InventarioGradeTipo>();
         foreach (var item in etapa.Itens.Where(i => i.Modelos.Count > 0).OrderBy(i => i.Ordem))
         {
             var lotes = await MontarLotesAsync(item);
-            if (saldo.Quantidade(item) <= 0 && (aindaTemEstoque || lotes.Lotes.Count == 0)) continue;
+            if (saldo.Quantidade(item) <= 0 && lotes.Lotes.Count == 0) continue;
             var ultima = UltimaRodada(item, etapa.Rodada);
             var feito = ultima is not null;
             grade.Add(new InventarioGradeTipo
@@ -1411,6 +1471,16 @@ public class InventarioService : IInventarioService
         Participantes = inv.Participantes,
     };
 
+    private static InventarioEtapaCard MapConcluida(InventarioEtapaData etapa) => new()
+    {
+        Id = etapa.Id!,
+        Titulo = etapa.Titulo,
+        Marca = etapa.Marca,
+        Grupo = InventarioOrdem.RotuloGrupo(etapa.Grupo),
+        Contando = ContadoresDe(etapa).Select(p => p.Nome).Where(n => !string.IsNullOrWhiteSpace(n)).ToList(),
+        FechadaEm = Texto(etapa.FechadaEm),
+    };
+
     private static InventarioEtapaCard MapCard(InventarioEtapaData etapa, SaldoCache saldo)
     {
         var lotes = new List<InventarioLoteEscolha>();
@@ -1553,6 +1623,7 @@ public class InventarioPainel
     public int LimiteContando { get; set; } = 3;
     public InventarioEtapaCard? Sugestao { get; set; }
     public List<InventarioEtapaCard> Livres { get; set; } = [];
+    public List<InventarioEtapaCard> Concluidas { get; set; } = [];
     public InventarioContagemView? Contagem { get; set; }
     public InventarioProgresso? Progresso { get; set; }
     public List<InventarioMapaMarca> Mapa { get; set; } = [];
@@ -1590,6 +1661,7 @@ public class InventarioEtapaCard
     public bool EmAndamento { get; set; }
     public List<string> Contando { get; set; } = [];
     public List<InventarioLoteEscolha> Lotes { get; set; } = [];
+    public string? FechadaEm { get; set; }
 }
 
 public class InventarioLoteEscolha

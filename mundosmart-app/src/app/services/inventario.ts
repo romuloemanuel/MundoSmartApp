@@ -44,6 +44,7 @@ export interface InventarioEtapaCard {
   emAndamento: boolean;
   contando: string[];
   lotes: InventarioLoteEscolha[];
+  fechadaEm?: string;
 }
 
 export interface InventarioLinha {
@@ -127,6 +128,7 @@ export interface InventarioPainel {
   limiteContando: number;
   sugestao?: InventarioEtapaCard;
   livres: InventarioEtapaCard[];
+  concluidas: InventarioEtapaCard[];
   contagem?: InventarioContagem;
   progresso?: {
     fechadas: number;
@@ -291,6 +293,10 @@ export class InventarioService {
 
   validarLote(inventarioId: string, itemId: string, loteId: string): Observable<InventarioPainel> {
     return this.http.post<InventarioPainel>(`${this.base}/${inventarioId}/itens/${itemId}/lotes/${loteId}/ok`, {});
+  }
+
+  validarZeradas(inventarioId: string, etapaId: string): Observable<InventarioPainel> {
+    return this.http.post<InventarioPainel>(`${this.base}/${inventarioId}/etapas/${etapaId}/zeradas/validar`, {});
   }
 
   retirarLote(inventarioId: string, itemId: string, loteId: string, osId: string): Observable<InventarioLotes> {
