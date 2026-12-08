@@ -302,6 +302,12 @@ export class InventarioPage implements OnInit {
     return tipo.lotes.filter(l => l.validado).length;
   }
 
+  loteZeradoSeguinte(lotes: InventarioLoteLinha[], indice: number): boolean {
+    const lote = lotes[indice];
+    if (!lote || lote.restante > 0 || indice === 0) return false;
+    return lotes[indice - 1].restante > 0;
+  }
+
   private agruparGrade(grade: InventarioGradeTipo[]): { modelo: string; tipos: InventarioGradeTipo[] }[] {
     const ordem: string[] = [];
     const mapa = new Map<string, InventarioGradeTipo[]>();
@@ -318,31 +324,27 @@ export class InventarioPage implements OnInit {
   }
 
   get tituloLotes(): string {
-    const titulo = this.contagem?.titulo;
-    return titulo ? `Lotes · ${titulo}` : 'Lotes';
+    const nome = this.tipoAberto?.rotulo?.trim();
+    return nome ? `Lotes · ${nome}` : 'Lotes';
   }
 
   get tiposNaModal(): InventarioGradeTipo[] {
-    const todos = this.gradeModelos.flatMap(g => g.tipos).filter(t => !!t.itemId && t.lotes.length > 0);
-    const inicio = todos.findIndex(t => t.itemId === this.linhaAberta);
-    if (inicio <= 0) return todos;
-    return [...todos.slice(inicio), ...todos.slice(0, inicio)];
+    const aberto = this.tipoAberto;
+    if (!aberto?.itemId || !aberto.lotes.length) return [];
+    return [aberto];
   }
 
-  get lotesDaEtapa(): { peca: string; lote: InventarioLoteLinha }[] {
-    return this.gradeModelos
-      .flatMap(g => g.tipos)
-      .filter(t => !!t.itemId && t.lotes.length > 0)
-      .flatMap(t => t.lotes.map(lote => ({ peca: t.rotulo, lote })));
+  get lotesDaPeca(): InventarioLoteLinha[] {
+    return this.tipoAberto?.lotes ?? [];
   }
 
   get lotesConferidos(): number {
-    return this.lotesDaEtapa.filter(x => x.lote.validado).length;
+    return this.lotesDaPeca.filter(lote => lote.validado).length;
   }
 
   get podeAvancar(): boolean {
-    const todos = this.lotesDaEtapa;
-    return todos.length > 0 && todos.every(x => x.lote.validado);
+    const todos = this.lotesDaPeca;
+    return todos.length > 0 && todos.every(lote => lote.validado);
   }
 
   avancar(): void {

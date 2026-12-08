@@ -144,6 +144,12 @@
 .detalhe-lotes input { width: 72px; margin-right: 8px; }
 .grade-confirma { margin-top: 16px; }
 .lote-seguinte { margin: 20px 0 8px; font-size: 16px; }
+.lote-divisor td {
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+}
 .lote-primeiro { margin-top: 0; }
 .lotes { list-style: none; padding: 0; margin: 8px 0 12px; }
 .lotes li {

@@ -554,11 +554,14 @@ public class InventarioService : IInventarioService
             .OrderByDescending(l => l.DataEntrada)
             .ThenByDescending(l => l.CriadoEm)
             .ToList();
+        var visiveis = lotes.Where(l => l.QuantidadeRestante > 0)
+            .Concat(lotes.Where(l => l.QuantidadeRestante <= 0).Take(5))
+            .ToList();
         item.LotesOk ??= [];
         return new InventarioLotesResposta
         {
             Saldo = lotes.Sum(l => Math.Max(0, l.QuantidadeRestante)),
-            Lotes = lotes.Select(l => new InventarioLoteLinha
+            Lotes = visiveis.Select(l => new InventarioLoteLinha
             {
                 Id = l.Id ?? "",
                 Pedido = l.NumeroPedido?.Trim() ?? "",

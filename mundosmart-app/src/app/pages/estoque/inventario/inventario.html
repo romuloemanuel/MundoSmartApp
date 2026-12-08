@@ -164,8 +164,8 @@
               [largo]="true"
               (fechar)="fecharLotes()"
             >
-            <p class="sistema" *ngIf="lotesDaEtapa.length">
-              Conferidos {{ lotesConferidos }} de {{ lotesDaEtapa.length }} lotes, inclusive os que estão zerados. O próximo fica abaixo. Avançar só libera quando todos estiverem com o check.
+            <p class="sistema" *ngIf="lotesDaPeca.length">
+              Conferidos {{ lotesConferidos }} de {{ lotesDaPeca.length }} lotes desta peça. Os que têm saldo vêm primeiro, do mais novo ao mais antigo. No fim, até 5 lotes zerados, também do mais novo.
             </p>
             <p class="erro" *ngIf="erroSalvar">{{ erroSalvar }}</p>
             <ng-container *ngFor="let tipo of tiposNaModal; let i = index">
@@ -186,7 +186,10 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <ng-container *ngFor="let lote of tipo.lotes">
+                  <ng-container *ngFor="let lote of tipo.lotes; let i = index">
+                    <tr class="lote-divisor" *ngIf="loteZeradoSeguinte(tipo.lotes, i)">
+                      <td colspan="10">Lotes zerados, os mais novos</td>
+                    </tr>
                     <tr>
                       <td>{{ lote.pedido || '—' }}</td>
                       <td>{{ lote.fornecedor || '—' }}</td>
@@ -227,7 +230,7 @@
               </div>
             </ng-container>
             <div class="grade-confirma">
-              <button type="button" (click)="avancar()" [disabled]="salvando || !podeAvancar" [title]="podeAvancar ? 'Todos os lotes conferidos' : 'Faltam ' + (lotesDaEtapa.length - lotesConferidos) + ' lotes'">Avançar</button>
+              <button type="button" (click)="avancar()" [disabled]="salvando || !podeAvancar" [title]="podeAvancar ? 'Lotes desta peça conferidos' : 'Faltam ' + (lotesDaPeca.length - lotesConferidos) + ' lotes desta peça'">Avançar</button>
             </div>
             </app-item-pedido-lote-modal>
 
