@@ -540,7 +540,7 @@ export class OrcamentosForm implements OnInit {
         || p.nome.toLowerCase().includes(t)
         || (p.extra ?? '').toLowerCase().includes(t),
       );
-    return of(lista.slice(0, 30));
+    return of(lista);
   };
 
   onClienteSelecionado(cliente: BlingContato | null): void {

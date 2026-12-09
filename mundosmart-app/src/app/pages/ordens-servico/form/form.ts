@@ -1698,7 +1698,7 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
         || p.nome.toLowerCase().includes(t)
         || (p.extra ?? '').toLowerCase().includes(t),
       );
-    return of(lista.slice(0, 25));
+    return of(lista);
   };
 
   valorInicialPecaItem(item: BlingOrdemServicoItem): string {

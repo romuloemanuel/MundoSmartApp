@@ -97,7 +97,7 @@ export interface AutocompleteItem {
       background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
       box-shadow: 0 8px 24px rgba(0,0,0,0.12);
       list-style: none; margin: 0; padding: 0;
-      max-height: 220px; overflow-y: auto;
+      max-height: 360px; overflow-y: auto;
       min-width: 180px;
     }
     .ac-item {
@@ -350,23 +350,30 @@ export class AutocompleteCriavel implements OnInit, OnDestroy, OnChanges {
   private atualizarPosicaoLista(): void {
     const el = this.ancora?.nativeElement;
     if (!el) return;
-    const width = Math.max(el.getBoundingClientRect().width, 180);
+    const rect = el.getBoundingClientRect();
+    const width = Math.max(rect.width, 180);
+    const gap = 4;
+    const acima = Math.max(0, rect.top - gap - 8);
+    const abaixo = Math.max(0, window.innerHeight - rect.bottom - gap - 8);
     const style = posicionarPopoverFixo(el, {
       width,
-      height: 220,
-      gap: 4,
+      height: Math.max(acima, abaixo) + gap + 1,
+      gap,
       align: 'start',
     });
+    const abreAcima = style['top'] === 'auto';
     const next: Record<string, string> = {
       ...style,
       width: `${width}px`,
       right: 'auto',
+      maxHeight: `${Math.max(80, Math.min(360, abreAcima ? acima : abaixo))}px`,
     };
     if (
       this.listaStyle['top'] === next['top']
       && this.listaStyle['left'] === next['left']
       && this.listaStyle['bottom'] === next['bottom']
       && this.listaStyle['width'] === next['width']
+      && this.listaStyle['maxHeight'] === next['maxHeight']
     ) return;
     this.listaStyle = next;
   }

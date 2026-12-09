@@ -27,7 +27,6 @@ public interface IPecaEstoqueRepository
 
 public class PecaEstoqueRepository : IPecaEstoqueRepository
 {
-    private const int MaxPecasReferencia = 10;
     private const int MaxOsReferencia = 30;
     private static readonly string[] SituacoesFinais = OsSituacaoHelper.SituacoesFinalizadasAliases;
     private static readonly TimeSpan ReferenciaCacheTtl = TimeSpan.FromSeconds(4);
@@ -86,7 +85,6 @@ public class PecaEstoqueRepository : IPecaEstoqueRepository
     {
         var todas = await _pecas.Find(Builders<PecaEstoque>.Filter.Empty)
             .Sort(Builders<PecaEstoque>.Sort.Ascending(x => x.Nome))
-            .Limit(500)
             .ToListAsync(cancellationToken);
 
         var mapa = new ConcurrentDictionary<string, List<PecaEstoque>>();
@@ -217,7 +215,7 @@ public class PecaEstoqueRepository : IPecaEstoqueRepository
         if (!string.IsNullOrWhiteSpace(pecaId))
             filtroCompat &= Builders<PecaEstoque>.Filter.Eq(x => x.Id, pecaId);
 
-        var pecas = await _pecas.Find(filtroCompat).Limit(MaxPecasReferencia).ToListAsync();
+        var pecas = await _pecas.Find(filtroCompat).ToListAsync();
         if (pecas.Count == 0) return [];
 
         var reservas = await ContarReservasEstoqueOsAsync(pecas.Select(p => p.Id!).ToList());
@@ -530,7 +528,7 @@ public class PecaEstoqueRepository : IPecaEstoqueRepository
     private List<PecaEstoque> ObterPecasModelo(string modeloId)
     {
         if (_pecasPorModelo.TryGetValue(modeloId, out var lista))
-            return lista.Take(MaxPecasReferencia).ToList();
+            return lista.ToList();
         return [];
     }
 
