@@ -30,6 +30,7 @@ export type OsSituacaoDialogResult =
       motivoRetorno?: string;
       retornoDaPecaTrocada?: boolean;
       valorCobrado?: number;
+      meioPagamento?: 'dinheiro' | 'pix' | 'cartao';
     }
   | { kind: 'prazo'; dataPrazoPeca: string }
   | null;
@@ -66,6 +67,7 @@ export class OsSituacaoDialogService {
     motivoRetorno?: string;
     retornoDaPecaTrocada?: boolean;
     valorCobrado?: number;
+    meioPagamento?: 'dinheiro' | 'pix' | 'cartao';
   } | null> {
     return this.open({
       kind: 'concluir',
@@ -81,6 +83,7 @@ export class OsSituacaoDialogService {
           motivoRetorno: r.motivoRetorno,
           retornoDaPecaTrocada: r.retornoDaPecaTrocada,
           valorCobrado: r.valorCobrado,
+          meioPagamento: r.meioPagamento,
         }
       : null));
   }

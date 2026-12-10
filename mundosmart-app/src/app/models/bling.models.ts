@@ -120,6 +120,8 @@ export interface BlingOrdemServico {
   valorAPrazo?: number;
   /** dinheiro | pix | debito | credito_vista | credito_parcelado | na_retirada | a_combinar | avista | parcelado */
   formaPagamento?: string;
+  /** dinheiro | pix | cartao — como pagou ao retirar. */
+  meioPagamento?: string;
   parcelasPagamento?: number;
   /** Juros/taxas do pagamento — base de comissão: total − juros − custo peças */
   juros?: number;

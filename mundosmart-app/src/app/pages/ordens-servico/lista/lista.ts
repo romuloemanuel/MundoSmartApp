@@ -1328,6 +1328,7 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
     }
 
     let alertaPermanente: { informado: boolean; texto: string; valorInformado?: boolean; valor?: number } | undefined;
+    let meioPagamento: string | undefined;
     if (osSituacaoConcluida(situacaoNormalizada) && !osSituacaoConcluida(situacaoAnterior)) {
       const celular = osSituacaoCelularDaLoja(situacaoAnterior)
         || osEhLojaMundoSmart(os);
@@ -1367,6 +1368,7 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
           valor: conclusao.valorAssistencia,
         };
       }
+      meioPagamento = conclusao.meioPagamento;
     }
 
     const tecnicoFixo = resolverTecnicoFixo(situacaoNormalizada, this.tecnicosAtivos);
@@ -1403,6 +1405,7 @@ export class OrdensServicoLista implements OnInit, OnDestroy {
       alertaPermanente,
       categoriaCancelamento,
       revisaoRetorno,
+      meioPagamento,
     ).subscribe({
       next: () => {
         this.alterandoSituacaoId = undefined;

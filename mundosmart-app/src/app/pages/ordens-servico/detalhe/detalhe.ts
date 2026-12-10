@@ -7,7 +7,7 @@ import { SenhaDispositivoField } from '../../../components/senha-dispositivo-fie
 import { OsFotosPanel } from '../../../components/os-fotos-panel/os-fotos-panel';
 import { labelTipoServicoOs } from '../../../config/os-servico.config';
 import { formatarDuracaoOs, labelCategoriaCancelamento, labelCategoriaRetorno } from '../../../config/os-situacao.config';
-import { labelPagamentoAcordadoOs } from '../../../config/os-pagamento.config';
+import { labelMeioPagamentoRetirada, labelPagamentoAcordadoOs } from '../../../config/os-pagamento.config';
 import { labelOrigemPeca } from '../../../config/os-peca-origem.config';
 import {
   osSituacaoConcluida,
@@ -52,6 +52,7 @@ export class OrdensServicoDetalhe implements OnInit {
   readonly labelCategoriaRetorno = labelCategoriaRetorno;
   readonly duracao = formatarDuracaoOs;
   readonly labelPagamentoAcordado = labelPagamentoAcordadoOs;
+  readonly labelMeioPagamento = labelMeioPagamentoRetirada;
   readonly labelOrigemPeca = labelOrigemPeca;
 
   isItemPeca(item: { tipoItem?: string; pecaId?: string }): boolean {
@@ -101,6 +102,7 @@ export class OrdensServicoDetalhe implements OnInit {
 
     let alertaPermanente: { informado: boolean; texto: string; valorInformado?: boolean; valor?: number } | undefined;
     let revisaoRetorno: { categoria: string; motivo: string; daPecaTrocada: boolean; valorCobrado?: number } | undefined;
+    let meioPagamento: string | undefined;
     if (osSituacaoConcluida(situacaoAjustada) && !osSituacaoConcluida(this.os.situacao)) {
       const celular = osSituacaoCelularDaLoja(this.os.situacao)
         || osEhLojaMundoSmart(this.os);
@@ -112,6 +114,7 @@ export class OrdensServicoDetalhe implements OnInit {
           : undefined,
       });
       if (!conclusao) return;
+      meioPagamento = conclusao.meioPagamento;
       if (this.os.retorno && conclusao.motivoRetorno && conclusao.categoriaRetorno && conclusao.retornoDaPecaTrocada != null) {
         revisaoRetorno = {
           categoria: conclusao.categoriaRetorno,
@@ -180,6 +183,7 @@ export class OrdensServicoDetalhe implements OnInit {
       alertaPermanente,
       categoriaCancelamento,
       revisaoRetorno,
+      meioPagamento,
     ).subscribe({
       next: () => {
         this.os!.situacao = situacaoAjustada;

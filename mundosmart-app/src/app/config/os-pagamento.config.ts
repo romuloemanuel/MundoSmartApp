@@ -41,6 +41,26 @@ export function formaPagamentoPermiteParcelas(id?: string): boolean {
   return normalizarFormaPagamentoOs(id) === 'parcelado';
 }
 
+/** Como o cliente pagou ao retirar o aparelho. */
+export const MEIOS_PAGAMENTO_RETIRADA = [
+  { id: 'dinheiro', label: 'Dinheiro' },
+  { id: 'pix', label: 'PIX' },
+  { id: 'cartao', label: 'Cartão' },
+] as const;
+
+export type MeioPagamentoRetirada = (typeof MEIOS_PAGAMENTO_RETIRADA)[number]['id'];
+
+export function normalizarMeioPagamentoRetirada(id?: string | null): MeioPagamentoRetirada | '' {
+  const valor = id?.trim().toLowerCase();
+  if (valor === 'dinheiro' || valor === 'pix' || valor === 'cartao') return valor;
+  return '';
+}
+
+export function labelMeioPagamentoRetirada(id?: string | null): string {
+  const meio = normalizarMeioPagamentoRetirada(id);
+  return MEIOS_PAGAMENTO_RETIRADA.find(item => item.id === meio)?.label ?? '—';
+}
+
 export function labelPagamentoAcordadoOs(os: {
   formaPagamento?: string;
   parcelasPagamento?: number | null;

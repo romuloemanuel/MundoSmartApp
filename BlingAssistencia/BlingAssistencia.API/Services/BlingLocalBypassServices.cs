@@ -299,7 +299,7 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
         }).ToList(),
     };
 
-    public async Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false, string? categoriaCancelamento = null, string? categoriaRetorno = null, string? motivoRetorno = null, bool? retornoDaPecaTrocada = null, decimal? valorCobrado = null)
+    public async Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false, string? categoriaCancelamento = null, string? categoriaRetorno = null, string? motivoRetorno = null, bool? retornoDaPecaTrocada = null, decimal? valorCobrado = null, string? meioPagamento = null)
     {
         var local = await _localRepo.ObterPorBlingIdAsync(id)
             ?? throw new KeyNotFoundException($"Ordem de Serviço {id} não encontrada.");
@@ -328,6 +328,13 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
             : motivoCancelamento?.Trim();
         if (local.Retorno && OsSituacaoHelper.EhConcluida(situacao) && !OsSituacaoHelper.EhConcluida(situacaoAnterior))
             OsRetornoCategorias.AplicarConclusao(local, retornoDaPecaTrocada, valorCobrado, categoriaRetorno, motivoRetorno);
+        if (OsSituacaoHelper.EhConcluida(situacao) && !OsSituacaoHelper.EhConcluida(situacaoAnterior))
+        {
+            var meio = OsSituacaoHelper.ExigirMeioPagamentoRetirada(
+                situacao, situacaoAnterior, local.ContatoNome, local.ContatoId, meioPagamento);
+            if (meio is not null)
+                local.MeioPagamento = meio;
+        }
 
         if (OsSituacaoHelper.EhAguardandoPeca(situacao))
         {
@@ -343,6 +350,11 @@ public class BlingOrdemServicoServiceLocalBypass : IBlingOrdemServicoService
 
         await _localRepo.SalvarAsync(local);
         var detalheSituacao = $"Situação: {situacaoAnterior} → {local.Situacao}";
+        var meioLabel = OsSituacaoHelper.LabelMeioPagamentoRetirada(local.MeioPagamento);
+        if (OsSituacaoHelper.EhConcluida(local.Situacao)
+            && !OsSituacaoHelper.EhConcluida(situacaoAnterior)
+            && meioLabel.Length > 0)
+            detalheSituacao += $" · Pago em {meioLabel}";
         if (!string.IsNullOrWhiteSpace(local.CategoriaCancelamento))
             detalheSituacao += $" · {OsCancelamentoCategorias.Nome(local.CategoriaCancelamento)}";
         await _historico.RegistrarAsync(

@@ -15,7 +15,7 @@ public interface IBlingOrdemServicoService
     Task<BlingOrdemServico> ObterAsync(long id);
     Task<BlingOrdemServico> CriarAsync(BlingOrdemServico os);
     Task<BlingOrdemServico> AtualizarAsync(long id, BlingOrdemServico os);
-    Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false, string? categoriaCancelamento = null, string? categoriaRetorno = null, string? motivoRetorno = null, bool? retornoDaPecaTrocada = null, decimal? valorCobrado = null);
+    Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false, string? categoriaCancelamento = null, string? categoriaRetorno = null, string? motivoRetorno = null, bool? retornoDaPecaTrocada = null, decimal? valorCobrado = null, string? meioPagamento = null);
     Task AlterarTecnicoAsync(long id, string? tecnicoNome);
     Task JustificarAtrasoAsync(long id, string justificativaAtraso);
     Task ExcluirAsync(long id);
@@ -210,7 +210,7 @@ public class BlingOrdemServicoService : IBlingOrdemServicoService
         return atualizado;
     }
 
-    public async Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false, string? categoriaCancelamento = null, string? categoriaRetorno = null, string? motivoRetorno = null, bool? retornoDaPecaTrocada = null, decimal? valorCobrado = null)
+    public async Task AlterarSituacaoAsync(long id, string situacao, string? motivoCancelamento = null, DateTime? dataPrazoPeca = null, string? tecnicoNome = null, bool permitirOsFinalizada = false, string? categoriaCancelamento = null, string? categoriaRetorno = null, string? motivoRetorno = null, bool? retornoDaPecaTrocada = null, decimal? valorCobrado = null, string? meioPagamento = null)
     {
         var local = await _localRepo.ObterPorBlingIdAsync(id);
         if (local is not null && OsSituacaoHelper.EhFinalizada(local.Situacao) && !permitirOsFinalizada)
@@ -242,6 +242,13 @@ public class BlingOrdemServicoService : IBlingOrdemServicoService
                 : motivoCancelamento?.Trim();
             if (local.Retorno && OsSituacaoHelper.EhConcluida(situacao) && !OsSituacaoHelper.EhConcluida(situacaoAnterior))
                 OsRetornoCategorias.AplicarConclusao(local, retornoDaPecaTrocada, valorCobrado, categoriaRetorno, motivoRetorno);
+            if (OsSituacaoHelper.EhConcluida(situacao) && !OsSituacaoHelper.EhConcluida(situacaoAnterior))
+            {
+                var meio = OsSituacaoHelper.ExigirMeioPagamentoRetirada(
+                    situacao, situacaoAnterior, local.ContatoNome, local.ContatoId, meioPagamento);
+                if (meio is not null)
+                    local.MeioPagamento = meio;
+            }
             if (OsSituacaoHelper.EhAguardandoPeca(situacao) && OsSituacaoHelper.DataUtilValida(dataPrazoPeca))
                 local.DataPrazoPeca = dataPrazoPeca;
             OsSituacaoHelper.AplicarDatasPorSituacao(local, situacaoAnterior);

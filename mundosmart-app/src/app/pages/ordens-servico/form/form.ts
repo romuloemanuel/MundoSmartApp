@@ -32,6 +32,7 @@ import { TIPOS_DISPOSITIVO } from '../../../config/aparelhos.config';
 import { TIPOS_SERVICO_OS, obterTipoServicoOs, labelTipoServicoOs } from '../../../config/os-servico.config';
 import {
   formaPagamentoPermiteParcelas,
+  labelMeioPagamentoRetirada,
   normalizarFormaPagamentoOs,
 } from '../../../config/os-pagamento.config';
 import {
@@ -472,6 +473,7 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
   readonly categoriasRetorno = CATEGORIAS_RETORNO_OS;
   readonly descricaoRetornoMax = DESCRICAO_RETORNO_MAX;
   readonly formasPagamentoAcordado: Array<'avista' | 'parcelado'> = ['avista', 'parcelado'];
+  readonly labelMeioPagamento = labelMeioPagamentoRetirada;
   readonly garantiaMesesPadrao = 3;
   /** Valor de cada parcela (espelha total parcelado ÷ qtd; editável). */
   valorParcelaEditavel: number | null = null;
@@ -2441,6 +2443,7 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
         return;
       }
       this.aplicarRevisaoRetorno(conclusao);
+      if (conclusao.meioPagamento) this.os.meioPagamento = conclusao.meioPagamento;
       this.conclusaoConfirmada = true;
       this.alertaPermanenteColetado = celular;
       this.alertaPermanenteConclusao = conclusao.alertaPermanente;
@@ -2452,6 +2455,7 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
       this.alertaPermanenteConclusao = '';
       this.valorAssistenciaColetado = false;
       this.valorAssistenciaConclusao = 0;
+      if (!osSituacaoConcluida(this.situacaoAoCarregar)) this.os.meioPagamento = undefined;
     }
 
     const tecnicoFixo = resolverTecnicoFixo(situacaoNormalizada, this.tecnicosAtivos);
@@ -2662,6 +2666,7 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
       const conclusao = await this.abrirConclusao(osLabel, celular);
       if (!conclusao) return;
       this.aplicarRevisaoRetorno(conclusao);
+      if (conclusao.meioPagamento) this.os.meioPagamento = conclusao.meioPagamento;
       this.conclusaoConfirmada = true;
       this.alertaPermanenteColetado = celular;
       this.alertaPermanenteConclusao = conclusao.alertaPermanente;

@@ -379,4 +379,40 @@ public static class OsSituacaoHelper
 
     public static DateTime? NormalizarDataEntrada(DateTime? valor, DateTime? fallback = null) =>
         DataUtilValida(valor) ? valor : fallback;
+
+    /// <summary>dinheiro, pix ou cartao. Qualquer outro valor vira nulo.</summary>
+    public static string? NormalizarMeioPagamentoRetirada(string? valor)
+    {
+        var meio = valor?.Trim().ToLowerInvariant();
+        return meio is "dinheiro" or "pix" or "cartao" ? meio : null;
+    }
+
+    public static string LabelMeioPagamentoRetirada(string? valor) => valor switch
+    {
+        "dinheiro" => "Dinheiro",
+        "pix" => "PIX",
+        "cartao" => "Cartão",
+        _ => "",
+    };
+
+    /// <summary>
+    /// Na passagem para Concluído de OS de cliente, o meio de pagamento da retirada é obrigatório.
+    /// Celular da loja não cobra o cliente na retirada.
+    /// </summary>
+    public static string? ExigirMeioPagamentoRetirada(
+        string? situacao,
+        string? situacaoAnterior,
+        string? contatoNome,
+        long? contatoId,
+        string? meioInformado)
+    {
+        var meio = NormalizarMeioPagamentoRetirada(meioInformado);
+        if (!EhConcluida(situacao) || EhConcluida(situacaoAnterior))
+            return meio;
+        if (ClienteEhLojaMundoSmart(contatoNome, contatoId) || EhCelularDaLoja(situacaoAnterior))
+            return meio;
+        if (meio is null)
+            throw new InvalidOperationException("Informe como o cliente pagou na retirada.");
+        return meio;
+    }
 }

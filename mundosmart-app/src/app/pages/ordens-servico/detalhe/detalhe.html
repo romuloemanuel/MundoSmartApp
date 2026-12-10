@@ -151,6 +151,9 @@
     <p *ngIf="os.formaPagamento">
       <strong>Pagamento acordado:</strong> {{ labelPagamentoAcordado(os) }}
     </p>
+    <p *ngIf="os.meioPagamento">
+      <strong>Pago na retirada:</strong> {{ labelMeioPagamento(os.meioPagamento) }}
+    </p>
 
     <h3 *ngIf="!osConcluida()">Alterar Situação</h3>
     <div class="situacao-botoes" *ngIf="!osConcluida()">

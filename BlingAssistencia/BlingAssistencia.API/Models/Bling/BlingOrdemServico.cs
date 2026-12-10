@@ -34,6 +34,8 @@ public class BlingOrdemServico
     public decimal? ValorAPrazo { get; set; }
   /// <summary>avista | parcelado — como o cliente vai pagar.</summary>
     public string? FormaPagamento { get; set; }
+    /// <summary>dinheiro | pix | cartao — como pagou ao retirar.</summary>
+    public string? MeioPagamento { get; set; }
     public int? ParcelasPagamento { get; set; }
     /// <summary>Juros/taxas do pagamento (ex.: cartão). Usado na base de comissão.</summary>
     public decimal? Juros { get; set; }

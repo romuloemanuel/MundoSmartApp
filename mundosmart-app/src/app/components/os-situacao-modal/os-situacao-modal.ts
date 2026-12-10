@@ -14,6 +14,7 @@ import {
   prazoPecaPadraoDatetimeLocal,
 } from '../../config/os-situacao.config';
 import { avisarErroUsuario } from '../../services/user-feedback.service';
+import { MEIOS_PAGAMENTO_RETIRADA, MeioPagamentoRetirada } from '../../config/os-pagamento.config';
 
 @Component({
   selector: 'app-os-situacao-modal',
@@ -81,6 +82,16 @@ import { avisarErroUsuario } from '../../services/user-feedback.service';
               <p class="modal-hint">
                 Confira se o serviço, as peças e o pagamento estão corretos antes de continuar.
               </p>
+              <div class="form-group" *ngIf="!celularDaLoja">
+                <label>
+                  Como o cliente pagou na retirada
+                  <span class="campo-obrigatorio" aria-hidden="true">*</span>
+                </label>
+                <label class="escolha" *ngFor="let meio of meiosPagamento">
+                  <input type="radio" name="meioPagamento" [value]="meio.id" [(ngModel)]="meioPagamento" />
+                  {{ meio.label }}
+                </label>
+              </div>
               <ng-container *ngIf="retornoAtivo">
                 <div class="form-group">
                   <label>
@@ -384,6 +395,8 @@ export class OsSituacaoModal implements OnInit, OnDestroy {
   pecaTrocada: '' | 'sim' | 'nao' = '';
   valorCobrado: number | null = null;
   celularDaLoja = false;
+  readonly meiosPagamento = MEIOS_PAGAMENTO_RETIRADA;
+  meioPagamento: MeioPagamentoRetirada | '' = '';
   teveProblema: '' | 'sim' | 'nao' = '';
   alertaTexto = '';
   valorAssistencia: number | null = null;
@@ -438,6 +451,7 @@ export class OsSituacaoModal implements OnInit, OnDestroy {
     this.pecaTrocada = '';
     this.valorCobrado = null;
     this.celularDaLoja = !!req.celularDaLoja;
+    this.meioPagamento = '';
     this.teveProblema = '';
     this.alertaTexto = '';
     this.valorAssistencia = null;
@@ -484,6 +498,16 @@ export class OsSituacaoModal implements OnInit, OnDestroy {
     const revisao = this.revisarRetorno();
     if (revisao === null) return;
 
+    let meioPagamento: MeioPagamentoRetirada | undefined;
+    if (!this.celularDaLoja) {
+      if (this.meioPagamento !== 'dinheiro' && this.meioPagamento !== 'pix' && this.meioPagamento !== 'cartao') {
+        this.erro = 'Informe como o cliente pagou na retirada.';
+        avisarErroUsuario(this.erro);
+        return;
+      }
+      meioPagamento = this.meioPagamento;
+    }
+
     if (this.celularDaLoja) {
       if (this.teveProblema !== 'sim' && this.teveProblema !== 'nao') {
         this.erro = 'Informe se o celular ficou com algum problema permanente.';
@@ -507,13 +531,14 @@ export class OsSituacaoModal implements OnInit, OnDestroy {
         kind: 'concluir',
         alertaPermanente: this.teveProblema === 'sim' ? texto : '',
         valorAssistencia: valor,
+        meioPagamento,
         ...revisao,
       });
       return;
     }
 
     this.aberto = false;
-    this.dialog.complete({ kind: 'concluir', ...revisao });
+    this.dialog.complete({ kind: 'concluir', meioPagamento, ...revisao });
   }
 
   private revisarRetorno(): {

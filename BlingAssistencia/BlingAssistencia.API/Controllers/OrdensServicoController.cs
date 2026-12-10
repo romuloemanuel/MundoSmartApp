@@ -484,7 +484,8 @@ public class OrdensServicoController : ControllerBase
                 categoriaRetorno: request.CategoriaRetorno,
                 motivoRetorno: request.MotivoRetorno,
                 retornoDaPecaTrocada: request.RetornoDaPecaTrocada,
-                valorCobrado: request.ValorCobrado);
+                valorCobrado: request.ValorCobrado,
+                meioPagamento: request.MeioPagamento);
             return NoContent();
         }
         catch (UnauthorizedAccessException ex)
@@ -769,7 +770,8 @@ public record AlterarSituacaoRequest(
     string? CategoriaRetorno = null,
     string? MotivoRetorno = null,
     bool? RetornoDaPecaTrocada = null,
-    decimal? ValorCobrado = null);
+    decimal? ValorCobrado = null,
+    string? MeioPagamento = null);
 public record AlterarTecnicoRequest(string? TecnicoNome);
 public record JustificarAtrasoRequest(string JustificativaAtraso);
 public record AtualizarCategoriaFotoRequest(string? Categoria, string? DescricaoFoco = null);

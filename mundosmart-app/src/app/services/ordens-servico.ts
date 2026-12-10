@@ -254,6 +254,7 @@ export class OrdensServicoService {
     alertaPermanente?: { informado: boolean; texto: string; valorInformado?: boolean; valor?: number },
     categoriaCancelamento?: string,
     retorno?: { categoria: string; motivo: string; daPecaTrocada: boolean; valorCobrado?: number },
+    meioPagamento?: string,
   ): Observable<void> {
     return this.http.patch<void>(`${this.apiUrl}/${id}/situacao`, {
       situacao,
@@ -269,6 +270,7 @@ export class OrdensServicoService {
       alertaPermanente: alertaPermanente?.informado ? alertaPermanente.texto : undefined,
       valorAssistenciaInformado: alertaPermanente?.valorInformado || undefined,
       valorAssistencia: alertaPermanente?.valorInformado ? alertaPermanente.valor : undefined,
+      meioPagamento: meioPagamento || undefined,
     }).pipe(
       tap(() => {
         this.invalidarListaCache();
@@ -288,6 +290,7 @@ export class OrdensServicoService {
             valorTotalAcordado: retorno && !retorno.daPecaTrocada ? retorno.valorCobrado : cached.valorTotalAcordado,
             dataPrazoPeca: dataPrazoPeca ?? cached.dataPrazoPeca,
             tecnicoNome: tecnicoNome ?? cached.tecnicoNome,
+            meioPagamento: meioPagamento ?? cached.meioPagamento,
             justificativasAtraso: undefined,
           });
         }

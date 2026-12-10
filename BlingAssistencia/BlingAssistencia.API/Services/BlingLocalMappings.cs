@@ -83,6 +83,7 @@ internal static class BlingLocalMappings
             ValorAVista = local.ValorAVista ?? local.ValorTotalAcordado ?? local.ValorTotal,
             ValorAPrazo = local.ValorAPrazo,
             FormaPagamento = local.FormaPagamento,
+            MeioPagamento = local.MeioPagamento,
             ParcelasPagamento = local.ParcelasPagamento,
             Juros = local.Juros,
             Retorno = local.Retorno,
@@ -197,6 +198,7 @@ internal static class BlingLocalMappings
             ValorAVista = local.ValorAVista ?? local.ValorTotalAcordado ?? local.ValorTotal,
             ValorAPrazo = local.ValorAPrazo,
             FormaPagamento = local.FormaPagamento,
+            MeioPagamento = local.MeioPagamento,
             ParcelasPagamento = local.ParcelasPagamento,
             Juros = local.Juros,
             Retorno = local.Retorno,
@@ -354,6 +356,24 @@ internal static class BlingLocalMappings
         local.ValorAVista = os.ValorAVista ?? os.ValorTotalAcordado ?? os.ValorTotal;
         local.ValorAPrazo = os.ValorAPrazo;
         local.FormaPagamento = string.IsNullOrWhiteSpace(os.FormaPagamento) ? null : os.FormaPagamento.Trim();
+        var meioInformado = OsSituacaoHelper.NormalizarMeioPagamentoRetirada(os.MeioPagamento);
+        if (meioInformado is not null)
+            local.MeioPagamento = meioInformado;
+        else if (!string.IsNullOrWhiteSpace(existente?.MeioPagamento))
+            local.MeioPagamento = existente.MeioPagamento;
+        if (existente is not null
+            && OsSituacaoHelper.EhConcluida(local.Situacao)
+            && !OsSituacaoHelper.EhConcluida(existente.Situacao))
+        {
+            var meio = OsSituacaoHelper.ExigirMeioPagamentoRetirada(
+                local.Situacao,
+                existente.Situacao,
+                os.Contato?.Nome,
+                os.Contato?.Id,
+                local.MeioPagamento);
+            if (meio is not null)
+                local.MeioPagamento = meio;
+        }
         local.ParcelasPagamento = os.ParcelasPagamento;
         local.Juros = os.Juros is < 0 ? 0 : os.Juros;
         var garantiaMeses = os.GarantiaMeses is > 0

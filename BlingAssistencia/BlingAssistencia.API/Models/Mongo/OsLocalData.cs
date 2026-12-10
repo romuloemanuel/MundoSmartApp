@@ -199,6 +199,10 @@ public class OsLocalData
     [BsonElement("formaPagamento")]
     public string? FormaPagamento { get; set; }
 
+    /// <summary>dinheiro | pix | cartao — como pagou ao retirar.</summary>
+    [BsonElement("meioPagamento")]
+    public string? MeioPagamento { get; set; }
+
     [BsonElement("parcelasPagamento")]
     public int? ParcelasPagamento { get; set; }
 
