@@ -71,7 +71,7 @@ export interface BlingOrdemServicoItem {
   valorSugeridoTroca?: number;
   /** Valor acordado com o cliente (preço total — peça + serviço) */
   valorAcontado?: number;
-  /** Custo da peça (lote de compra / FIFO) */
+  /** Custo unitário: lote do estoque, ou valor digitado em fornecedor externo e serviço. */
   custoPeca?: number;
   parcelamento?: number;
   /** estoque | externo */
@@ -135,7 +135,7 @@ export interface BlingOrdemServico {
   /** Loja de origem: MCC | ARCE | SJ | CJR */
   lojaOrigem?: string;
   itens?: BlingOrdemServicoItem[];
-  /** Soma do custo das peças (linhas que não são serviço). */
+  /** Soma do custo (estoque, fornecedor externo e serviço). */
   custoPecas?: number;
   // ── Campos locais (MongoDB) ───────────────────────────────
   marcaId?: string;

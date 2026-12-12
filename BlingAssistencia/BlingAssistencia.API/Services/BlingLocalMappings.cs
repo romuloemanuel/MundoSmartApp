@@ -645,9 +645,13 @@ internal static class BlingLocalMappings
         decimal total = 0;
         foreach (var item in itens)
         {
-            if (string.Equals(item.TipoItem, "servico", StringComparison.OrdinalIgnoreCase))
-                continue;
             var qtd = item.Quantidade <= 0 ? 1 : item.Quantidade;
+            if (string.Equals(item.TipoItem, "servico", StringComparison.OrdinalIgnoreCase))
+            {
+                if (item.CustoPeca is > 0)
+                    total += item.CustoPeca.Value * qtd;
+                continue;
+            }
             total += (item.CustoPeca ?? 0) * qtd;
         }
         return total;

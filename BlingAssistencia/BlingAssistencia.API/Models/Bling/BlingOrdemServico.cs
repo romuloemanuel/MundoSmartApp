@@ -170,7 +170,7 @@ public class BlingOrdemServicoItem
     public string? VariacaoRotulo { get; set; }
     /// <summary>Cor escolhida (Tampa traseira) — estoque por modelo + cor.</summary>
     public string? Cor { get; set; }
-    /// <summary>Custo da peça (lote FIFO na baixa; antes disso, referência do estoque).</summary>
+    /// <summary>Custo unitário: lote FIFO na baixa, referência do estoque, ou valor digitado (fornecedor externo e serviço).</summary>
     public decimal? CustoPeca { get; set; }
     public int? Parcelamento { get; set; }
     /// <summary>estoque | externo — de onde veio a peça usada no serviço.</summary>

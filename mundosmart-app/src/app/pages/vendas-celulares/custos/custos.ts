@@ -8,15 +8,19 @@ import { PrecificarAparelhoPage } from '../precificar/precificar';
 import { MODELO_LIMITE_LISTA } from '../../../config/aparelhos.config';
 import { avisarErroUsuario, avisarSucessoUsuario } from '../../../services/user-feedback.service';
 import {
-  AVARIAS_PADRAO,
-  AvariaPreco,
+  AjusteCor,
+  ChecklistGrupo,
+  ChecklistValor,
   CotacaoDolar,
   DepreciacaoModelo,
   RegrasPrecificacao,
   VersaoCatalogo,
   agruparIphones,
   depreciacaoDoModelo,
-  mesclarAvarias,
+  mesclarChecklist,
+  mesclarCores,
+  iphoneDoExemplo,
+  nomeDaLinha,
   nomeDaVersao,
   normalizarCadastro,
   numeroDe,
@@ -33,15 +37,18 @@ import {
   styleUrl: './custos.scss',
 })
 export class CustosCompraPage implements OnInit, OnDestroy {
-  readonly avariasPadrao = AVARIAS_PADRAO;
   private readonly atualizacaoMs = 30 * 60 * 1000;
   private relogio?: ReturnType<typeof setInterval>;
 
   cotacao: CotacaoDolar = { valor: 0, competencia: '', fonte: '', consultadoEm: '', dataReferencia: '' };
   regras: RegrasPrecificacao = regrasPadrao();
   depreciacoes: DepreciacaoModelo[] = [];
+  grupos: ChecklistGrupo[] = [];
   iphones: VersaoCatalogo[] = [];
   linhaAtual = '';
+  versaoId = '';
+  corNova = '';
+  valorCorNova = '';
   carregando = true;
   atualizandoCotacao = false;
 
@@ -68,10 +75,18 @@ export class CustosCompraPage implements OnInit, OnDestroy {
       .sort((a, b) => this.ordemLinha(a) - this.ordemLinha(b));
   }
 
+  nomeLinha(linha: string): string {
+    return nomeDaLinha(linha, this.iphones);
+  }
+
   get versoesDaLinha(): VersaoCatalogo[] {
     return this.iphones
       .filter(item => item.linha === this.linhaAtual)
       .sort((a, b) => a.versaoOrdem - b.versaoOrdem || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+  }
+
+  get versaoSelecionada(): VersaoCatalogo | null {
+    return this.versoesDaLinha.find(item => item.modeloId === this.versaoId) ?? this.versoesDaLinha[0] ?? null;
   }
 
   reaisDaVersao(modeloId: string): number {
@@ -86,16 +101,38 @@ export class CustosCompraPage implements OnInit, OnDestroy {
     return depreciacaoDoModelo(this.depreciacoes, modeloId)?.valorReais ?? 0;
   }
 
-  valorAvaria(modeloId: string, avariaId: string): number {
-    return this.avariasDe(modeloId).find(item => item.id === avariaId)?.valor ?? 0;
+  checklistDe(modeloId: string): ChecklistValor[] {
+    const atual = depreciacaoDoModelo(this.depreciacoes, modeloId);
+    return mesclarChecklist(atual?.checklist, atual?.avarias, this.grupos);
+  }
+
+  valorOpcao(modeloId: string, grupoId: string, opcaoId: string): number {
+    return this.checklistDe(modeloId).find(item => item.grupoId === grupoId && item.opcaoId === opcaoId)?.valor ?? 0;
+  }
+
+  avisoOpcao(modeloId: string, grupoId: string, opcaoId: string): string {
+    return this.checklistDe(modeloId).find(item => item.grupoId === grupoId && item.opcaoId === opcaoId)?.aviso?.trim() || '';
+  }
+
+  coresDe(modeloId: string): AjusteCor[] {
+    return mesclarCores(depreciacaoDoModelo(this.depreciacoes, modeloId)?.cores);
   }
 
   nomeVersao(versao: VersaoCatalogo): string {
     return nomeDaVersao(versao);
   }
 
-  avisoAvaria(modeloId: string): string {
-    return this.avariasDe(modeloId).find(item => item.id === 'camera')?.aviso?.trim() || '';
+  escolherLinha(linha: string): void {
+    this.linhaAtual = linha;
+    this.versaoId = this.versoesDaLinha[0]?.modeloId ?? '';
+    this.corNova = '';
+    this.valorCorNova = '';
+  }
+
+  escolherVersao(modeloId: string): void {
+    this.versaoId = modeloId;
+    this.corNova = '';
+    this.valorCorNova = '';
   }
 
   dolar(valor: number): string {
@@ -130,14 +167,19 @@ export class CustosCompraPage implements OnInit, OnDestroy {
       return;
     }
     const dolar = dolarDoFornecedor(reais, this.cotacao.valor);
-    this.salvarVersao(versao, dolar, reais, this.avariasDe(versao.modeloId));
+    this.salvarVersao(versao, dolar, reais);
   }
 
-  definirAvaria(versao: VersaoCatalogo, avariaId: string, texto: string): void {
+  definirOpcao(versao: VersaoCatalogo, grupoId: string, opcaoId: string, texto: string, aviso?: string): void {
     const valor = this.arredondar(numeroDe(String(texto)));
-    if (valor === this.valorAvaria(versao.modeloId, avariaId)) return;
-    const avarias = this.avariasDe(versao.modeloId).map(item => item.id === avariaId ? { ...item, valor } : item);
-    this.salvarVersao(versao, this.valorDolar(versao.modeloId), this.valorReais(versao.modeloId), avarias);
+    const checklist = this.checklistDe(versao.modeloId).map(item => {
+      if (item.grupoId !== grupoId || item.opcaoId !== opcaoId) return item;
+      return { ...item, valor, aviso: aviso == null ? item.aviso : aviso.trim().slice(0, 160) };
+    });
+    const atual = this.checklistDe(versao.modeloId).find(item => item.grupoId === grupoId && item.opcaoId === opcaoId);
+    const avisoFinal = aviso == null ? atual?.aviso ?? '' : aviso.trim().slice(0, 160);
+    if (atual && atual.valor === valor && atual.aviso === avisoFinal) return;
+    this.salvarVersao(versao, this.valorDolar(versao.modeloId), this.valorReais(versao.modeloId), checklist);
   }
 
   dinheiro(valor: number): string {
@@ -148,7 +190,49 @@ export class CustosCompraPage implements OnInit, OnDestroy {
     return this.cotacao.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 4, maximumFractionDigits: 4 });
   }
 
-  private salvarVersao(versao: VersaoCatalogo, valorDolar: number, valorReais: number, avarias: AvariaPreco[]): void {
+  definirAviso(versao: VersaoCatalogo, grupoId: string, opcaoId: string, aviso: string): void {
+    const valor = this.valorOpcao(versao.modeloId, grupoId, opcaoId);
+    this.definirOpcao(versao, grupoId, opcaoId, valor ? String(valor) : '', aviso);
+  }
+
+  definirCor(versao: VersaoCatalogo, indice: number, nome: string, valorTexto: string | number): void {
+    const cores = this.coresDe(versao.modeloId).map(item => ({ ...item }));
+    const atual = cores[indice];
+    if (!atual) return;
+    const cor = nome.trim().slice(0, 40);
+    const valor = this.arredondarAssinado(numeroDe(String(valorTexto)));
+    if (!cor) {
+      cores.splice(indice, 1);
+    } else if (cor === atual.cor && valor === atual.valor) {
+      return;
+    } else {
+      cores[indice] = { cor, valor };
+    }
+    this.salvarVersao(versao, this.valorDolar(versao.modeloId), this.valorReais(versao.modeloId), undefined, cores);
+  }
+
+  incluirCor(versao: VersaoCatalogo): void {
+    const cor = this.corNova.trim().slice(0, 40);
+    if (!cor) return;
+    const valor = this.arredondarAssinado(numeroDe(this.valorCorNova));
+    const cores = [...this.coresDe(versao.modeloId).filter(item => item.cor.toLowerCase() !== cor.toLowerCase()), { cor, valor }];
+    this.corNova = '';
+    this.valorCorNova = '';
+    this.salvarVersao(versao, this.valorDolar(versao.modeloId), this.valorReais(versao.modeloId), undefined, cores);
+  }
+
+  removerCor(versao: VersaoCatalogo, indice: number): void {
+    const cores = this.coresDe(versao.modeloId).filter((_, i) => i !== indice);
+    this.salvarVersao(versao, this.valorDolar(versao.modeloId), this.valorReais(versao.modeloId), undefined, cores);
+  }
+
+  private salvarVersao(
+    versao: VersaoCatalogo,
+    valorDolar: number,
+    valorReais: number,
+    checklist?: ChecklistValor[],
+    cores?: AjusteCor[],
+  ): void {
     const atual = depreciacaoDoModelo(this.depreciacoes, versao.modeloId);
     const regras = atual ?? this.regras;
     this.precificacao.salvarDepreciacao({
@@ -161,7 +245,9 @@ export class CustosCompraPage implements OnInit, OnDestroy {
       itens: regras.itens,
       valorDolar,
       valorReais,
-      avarias,
+      avarias: atual?.avarias ?? [],
+      checklist: checklist ?? this.checklistDe(versao.modeloId),
+      cores: cores ?? this.coresDe(versao.modeloId),
     }).subscribe({
       next: doc => {
         this.aplicar(doc);
@@ -180,6 +266,7 @@ export class CustosCompraPage implements OnInit, OnDestroy {
       itens: cadastro.itens,
     };
     this.depreciacoes = cadastro.depreciacoes;
+    this.grupos = cadastro.grupos;
     this.cotacao = cadastro.cotacao;
     this.carregando = false;
   }
@@ -197,10 +284,6 @@ export class CustosCompraPage implements OnInit, OnDestroy {
     });
   }
 
-  private avariasDe(modeloId: string): AvariaPreco[] {
-    return mesclarAvarias(depreciacaoDoModelo(this.depreciacoes, modeloId)?.avarias);
-  }
-
   private carregarIphones(marcaId: string): void {
     this.aparelhos.listarModelos({
       marcaId,
@@ -208,8 +291,11 @@ export class CustosCompraPage implements OnInit, OnDestroy {
       limite: MODELO_LIMITE_LISTA,
     }).subscribe({
       next: lista => {
-        this.iphones = agruparIphones(lista ?? [], marcaId);
+        this.iphones = agruparIphones(lista ?? [], marcaId).filter(iphoneDoExemplo);
         if (!this.linhasIphone.includes(this.linhaAtual)) this.linhaAtual = this.linhasIphone[0] || '';
+        if (!this.versoesDaLinha.some(item => item.modeloId === this.versaoId)) {
+          this.versaoId = this.versoesDaLinha[0]?.modeloId ?? '';
+        }
       },
     });
   }
@@ -220,6 +306,11 @@ export class CustosCompraPage implements OnInit, OnDestroy {
 
   private arredondar(valor: number): number {
     return Math.max(0, Math.round(valor * 100) / 100);
+  }
+
+  private arredondarAssinado(valor: number): number {
+    const limitado = Math.min(100_000, Math.max(-100_000, valor));
+    return Math.round(limitado * 100) / 100;
   }
 
   private normalizar(valor: string): string {

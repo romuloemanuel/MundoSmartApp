@@ -13,7 +13,7 @@
     <div class="form-group linha">
       <label for="linhaPrecificar">Linha</label>
       <select id="linhaPrecificar" [ngModel]="linhaAtual" (ngModelChange)="escolherLinha($event)" name="linhaPrecificar">
-        <option *ngFor="let linha of linhasIphone" [ngValue]="linha">iPhone {{ linha }}</option>
+        <option *ngFor="let linha of linhasIphone" [ngValue]="linha">iPhone {{ nomeLinha(linha) }}</option>
       </select>
     </div>
 
@@ -37,24 +37,35 @@
         <strong class="falta" *ngIf="!(baseReais > 0)">Sem preço do fornecedor</strong>
       </div>
 
-      <ul class="avarias">
-        <li *ngFor="let avaria of avariasPadrao">
-          <button
-            type="button"
-            [class.marcada]="avariasMarcadas.has(avaria.id)"
-            [attr.aria-pressed]="avariasMarcadas.has(avaria.id)"
-            (click)="alternarAvaria(avaria.id)"
-          >
-            <span class="caixa" aria-hidden="true"></span>
-            <span class="texto">
-              <strong>{{ avaria.nome }}</strong>
-              <small *ngIf="avaria.id === 'camera' && avisoAvaria(versao.modeloId, avaria.id) as aviso">{{ aviso }}</small>
-            </span>
-            <span class="desconto" *ngIf="valorAvaria(versao.modeloId, avaria.id) > 0">− {{ dinheiro(valorAvaria(versao.modeloId, avaria.id)) }}</span>
-            <span class="desconto sem" *ngIf="!(valorAvaria(versao.modeloId, avaria.id) > 0)">Sem valor</span>
-          </button>
-        </li>
-      </ul>
+      <label class="cor" *ngIf="coresDa(versao.modeloId).length">
+        Cor
+        <select [(ngModel)]="corEscolhida" name="corAvaliacao">
+          <option value="">Sem ajuste de cor</option>
+          <option *ngFor="let cor of coresDa(versao.modeloId)" [value]="cor.cor">{{ cor.cor }} · {{ textoAjuste(cor.valor) }}</option>
+        </select>
+      </label>
+
+      <ng-container *ngFor="let grupo of grupos">
+        <h3 class="grupo-nome">{{ grupo.nome }}</h3>
+        <ul class="avarias">
+          <li *ngFor="let opcao of grupo.opcoes">
+            <button
+              type="button"
+              [class.marcada]="opcaoMarcada(grupo.id, opcao.id)"
+              [attr.aria-pressed]="opcaoMarcada(grupo.id, opcao.id)"
+              (click)="escolherOpcao(grupo.id, opcao.id)"
+            >
+              <span class="caixa radio" aria-hidden="true"></span>
+              <span class="texto">
+                <strong>{{ opcao.nome }}</strong>
+                <small *ngIf="avisoOpcao(versao.modeloId, grupo.id, opcao.id) as aviso">{{ aviso }}</small>
+              </span>
+              <span class="desconto" *ngIf="valorOpcao(versao.modeloId, grupo.id, opcao.id) > 0">− {{ dinheiro(valorOpcao(versao.modeloId, grupo.id, opcao.id)) }}</span>
+              <span class="desconto sem" *ngIf="!(valorOpcao(versao.modeloId, grupo.id, opcao.id) > 0)">Sem valor</span>
+            </button>
+          </li>
+        </ul>
+      </ng-container>
 
       <div class="fecho" *ngIf="baseReais > 0">
         <span>Pode pagar</span>

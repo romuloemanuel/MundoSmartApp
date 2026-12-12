@@ -320,6 +320,7 @@ type ContatoAlternativoOpcao = {
       font-size: 12px;
     }
     .os-itens-table .col-parc { width: 52px; }
+    .os-itens-table .col-custo { width: 108px; }
     .os-itens-table .col-valor { width: 168px; }
     .os-itens-table .col-ref { width: 88px; }
     .os-itens-table .col-situacao { width: 108px; }
@@ -1900,8 +1901,11 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
     item.fornecedorExterno = undefined;
     item.codigoRastreio = undefined;
     item.estoqueInsuficiente = false;
-    if (!item.pecaId) {
+    if (item.pecaId) {
+      this.atualizarCustoPecaReferencia(item, item.pecaId);
+    } else {
       item.descricao = '';
+      item.custoPeca = undefined;
     }
   }
 
@@ -1913,6 +1917,22 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
 
   isItemFornecedorExterno(item: BlingOrdemServicoItem): boolean {
     return this.isItemPeca(item) && item.origemPeca === 'externo';
+  }
+
+  /** Fornecedor externo e serviço: o custo não vem do estoque. */
+  custoManualItem(item: BlingOrdemServicoItem): boolean {
+    return this.isItemFornecedorExterno(item) || !this.isItemPeca(item);
+  }
+
+  onCustoManualChange(item: BlingOrdemServicoItem, valor: number | string | null): void {
+    item.custoPeca = this.normalizarCustoManual(valor);
+  }
+
+  private normalizarCustoManual(valor: number | string | null | undefined): number | undefined {
+    if (valor == null || valor === '') return undefined;
+    const n = typeof valor === 'number' ? valor : Number(String(valor).replace(',', '.'));
+    if (!Number.isFinite(n) || n <= 0) return undefined;
+    return Math.round(n * 100) / 100;
   }
 
   itemUsaCatalogo(item: BlingOrdemServicoItem): boolean {
@@ -1984,6 +2004,9 @@ export class OrdensServicoForm implements OnInit, OnDestroy {
 
   private prepararItensParaSalvar(): void {
     for (const item of this.os.itens ?? []) {
+      if (this.custoManualItem(item)) {
+        item.custoPeca = this.normalizarCustoManual(item.custoPeca);
+      }
       if (item.valorAcontado != null) {
         item.valorUnitario = item.valorAcontado;
       } else if (item.valorUnitario != null) {

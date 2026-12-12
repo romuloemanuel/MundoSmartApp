@@ -14,9 +14,9 @@ import { AutocompleteCriavel, AutocompleteItem } from '../../../components/autoc
 import { MARGEM_LIMITE_PERCENTUAL, precoMargemLimite } from '../../../utils/margem-limite';
 import { avisarErroUsuario, avisarSucessoUsuario } from '../../../services/user-feedback.service';
 import {
-  AVARIAS_PADRAO,
-  AvariaPreco,
+  AjusteCor,
   CaracteristicaPreco,
+  ChecklistGrupo,
   CotacaoDolar,
   FAIXAS_PRECIFICACAO,
   FaixaDesvalorizacao,
@@ -29,7 +29,10 @@ import {
   chavePreco,
   competenciaBrasil,
   depreciacaoDoModelo,
-  mesclarAvarias,
+  mesclarChecklist,
+  mesclarCores,
+  iphoneDoExemplo,
+  nomeDaLinha,
   nomeDaVersao,
   nomeDoMes,
   normalizarCadastro,
@@ -64,13 +67,14 @@ export class PrecificarAparelhoPage implements OnInit, OnDestroy {
   depreciacoes: DepreciacaoModelo[] = [];
   precos: PrecoModelo[] = [];
   carregando = true;
-  readonly avariasPadrao = AVARIAS_PADRAO;
+  grupos: ChecklistGrupo[] = [];
+  escolhas: Record<string, string> = {};
+  corEscolhida = '';
   readonly mesAtual = competenciaBrasil();
   iphones: VersaoCatalogo[] = [];
   linhaAtual = '';
   versaoId = '';
   cotacao: CotacaoDolar = { valor: 0, competencia: '', fonte: '', consultadoEm: '', dataReferencia: '' };
-  avariasMarcadas = new Set<string>();
   estoque: AparelhoLojaItem[] = [];
   buscaDesejado = '';
   desejadoId = '';
@@ -132,18 +136,34 @@ export class PrecificarAparelhoPage implements OnInit, OnDestroy {
       .sort((a, b) => this.ordemLinha(a) - this.ordemLinha(b));
   }
 
+  nomeLinha(linha: string): string {
+    return nomeDaLinha(linha, this.iphones);
+  }
+
   get versoesDaLinha(): VersaoCatalogo[] {
     return this.iphones
       .filter(item => item.linha === this.linhaAtual)
       .sort((a, b) => a.versaoOrdem - b.versaoOrdem || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
   }
 
-  valorAvaria(modeloId: string, avariaId: string): number {
-    return this.avariasDo(modeloId).find(item => item.id === avariaId)?.valor ?? 0;
+  valorOpcao(modeloId: string, grupoId: string, opcaoId: string): number {
+    return this.checklistDo(modeloId).find(item => item.grupoId === grupoId && item.opcaoId === opcaoId)?.valor ?? 0;
   }
 
-  avisoAvaria(modeloId: string, avariaId: string): string {
-    return this.avariasDo(modeloId).find(item => item.id === avariaId)?.aviso?.trim() || '';
+  avisoOpcao(modeloId: string, grupoId: string, opcaoId: string): string {
+    const salvo = this.checklistDo(modeloId).find(item => item.grupoId === grupoId && item.opcaoId === opcaoId)?.aviso?.trim() || '';
+    if (salvo) return salvo;
+    return this.grupos.find(grupo => grupo.id === grupoId)?.opcoes.find(opcao => opcao.id === opcaoId)?.aviso?.trim() || '';
+  }
+
+  coresDa(modeloId: string): AjusteCor[] {
+    return mesclarCores(depreciacaoDoModelo(this.depreciacoes, modeloId)?.cores);
+  }
+
+  textoAjuste(valor: number): string {
+    if (valor > 0) return `+ ${this.dinheiro(valor)}`;
+    if (valor < 0) return `− ${this.dinheiro(-valor)}`;
+    return 'Sem ajuste';
   }
 
   get versaoAtual(): VersaoCatalogo | null {
@@ -177,16 +197,23 @@ export class PrecificarAparelhoPage implements OnInit, OnDestroy {
     return `US$ ${this.dolar(dolar)} × ${this.textoCotacao()}`;
   }
 
+  get ajusteCor(): number {
+    const versao = this.versaoAtual;
+    if (!versao || !this.corEscolhida) return 0;
+    return this.coresDa(versao.modeloId).find(item => item.cor === this.corEscolhida)?.valor ?? 0;
+  }
+
   get descontoAvarias(): number {
     const versao = this.versaoAtual;
     if (!versao) return 0;
-    return this.avariasPadrao
-      .filter(item => this.avariasMarcadas.has(item.id))
-      .reduce((soma, item) => soma + this.valorAvaria(versao.modeloId, item.id), 0);
+    return this.grupos.reduce((soma, grupo) => {
+      const opcaoId = this.escolhas[grupo.id];
+      return opcaoId ? soma + this.valorOpcao(versao.modeloId, grupo.id, opcaoId) : soma;
+    }, 0);
   }
 
   get podePagar(): number {
-    return Math.max(0, this.arredondar(this.baseReais - this.descontoAvarias));
+    return Math.max(0, this.arredondar(this.baseReais + this.ajusteCor - this.descontoAvarias));
   }
 
   get linhasConferencia(): { rotulo: string; detalhe: string; aviso: string; menos: boolean }[] {
@@ -197,13 +224,23 @@ export class PrecificarAparelhoPage implements OnInit, OnDestroy {
       { rotulo: `Cotação de ${this.mesCotacao}`, detalhe: this.dinheiro(this.cotacao.valor), aviso: '', menos: false },
       { rotulo: 'Em reais', detalhe: this.dinheiro(this.baseReais), aviso: '', menos: false },
     ];
-    for (const avaria of this.avariasPadrao) {
-      if (!this.avariasMarcadas.has(avaria.id)) continue;
-      const valor = this.valorAvaria(versao.modeloId, avaria.id);
+    if (this.corEscolhida) {
       linhas.push({
-        rotulo: avaria.nome,
+        rotulo: this.corEscolhida,
+        detalhe: this.textoAjuste(this.ajusteCor),
+        aviso: '',
+        menos: this.ajusteCor < 0,
+      });
+    }
+    for (const grupo of this.grupos) {
+      const opcaoId = this.escolhas[grupo.id];
+      if (!opcaoId) continue;
+      const opcao = grupo.opcoes.find(item => item.id === opcaoId);
+      const valor = this.valorOpcao(versao.modeloId, grupo.id, opcaoId);
+      linhas.push({
+        rotulo: opcao?.nome || grupo.nome,
         detalhe: valor > 0 ? `− ${this.dinheiro(valor)}` : 'Sem valor',
-        aviso: avaria.id === 'camera' ? (this.avisoAvaria(versao.modeloId, avaria.id) || avaria.aviso) : '',
+        aviso: this.avisoOpcao(versao.modeloId, grupo.id, opcaoId),
         menos: true,
       });
     }
@@ -211,7 +248,7 @@ export class PrecificarAparelhoPage implements OnInit, OnDestroy {
   }
 
   get cameraMarcada(): boolean {
-    return this.avariasMarcadas.has('camera');
+    return !!this.escolhas['camera'];
   }
 
   get aparelhosFiltrados(): AparelhoLojaItem[] {
@@ -270,19 +307,23 @@ export class PrecificarAparelhoPage implements OnInit, OnDestroy {
     this.linhaAtual = linha;
     const primeira = this.versoesDaLinha[0];
     this.versaoId = primeira?.modeloId ?? '';
-    this.avariasMarcadas = new Set();
+    this.limparAvaliacao();
   }
 
   escolherVersao(modeloId: string): void {
     this.versaoId = modeloId;
-    this.avariasMarcadas = new Set();
+    this.limparAvaliacao();
   }
 
-  alternarAvaria(id: string): void {
-    const proximo = new Set(this.avariasMarcadas);
-    if (proximo.has(id)) proximo.delete(id);
-    else proximo.add(id);
-    this.avariasMarcadas = proximo;
+  escolherOpcao(grupoId: string, opcaoId: string): void {
+    const proximo = { ...this.escolhas };
+    if (proximo[grupoId] === opcaoId) delete proximo[grupoId];
+    else proximo[grupoId] = opcaoId;
+    this.escolhas = proximo;
+  }
+
+  opcaoMarcada(grupoId: string, opcaoId: string): boolean {
+    return this.escolhas[grupoId] === opcaoId;
   }
 
   escolherDesejado(item: AparelhoLojaItem): void {
@@ -461,12 +502,19 @@ export class PrecificarAparelhoPage implements OnInit, OnDestroy {
     };
     this.precos = cadastro.precos;
     this.depreciacoes = cadastro.depreciacoes;
+    this.grupos = cadastro.grupos;
     this.cotacao = cadastro.cotacao;
     this.carregando = false;
   }
 
-  private avariasDo(modeloId: string): AvariaPreco[] {
-    return mesclarAvarias(depreciacaoDoModelo(this.depreciacoes, modeloId)?.avarias);
+  private limparAvaliacao(): void {
+    this.escolhas = {};
+    this.corEscolhida = '';
+  }
+
+  private checklistDo(modeloId: string) {
+    const atual = depreciacaoDoModelo(this.depreciacoes, modeloId);
+    return mesclarChecklist(atual?.checklist, atual?.avarias, this.grupos);
   }
 
   private ordemLinha(linha: string): number {
@@ -480,7 +528,7 @@ export class PrecificarAparelhoPage implements OnInit, OnDestroy {
       limite: MODELO_LIMITE_LISTA,
     }).subscribe({
       next: lista => {
-        this.iphones = agruparIphones(lista ?? [], marcaId);
+        this.iphones = agruparIphones(lista ?? [], marcaId).filter(iphoneDoExemplo);
         if (!this.linhasIphone.includes(this.linhaAtual)) this.linhaAtual = this.linhasIphone[0] || '';
         if (!this.versoesDaLinha.some(item => item.modeloId === this.versaoId)) {
           this.versaoId = this.versoesDaLinha[0]?.modeloId ?? '';

@@ -776,8 +776,14 @@ public class ControleCustoService : IControleCustoService
         decimal total = 0;
         foreach (var item in itens)
         {
-            if (!ItemEhPeca(item)) continue;
             var qtd = item.Quantidade <= 0 ? 1 : item.Quantidade;
+            if (string.Equals(item.TipoItem, "servico", StringComparison.OrdinalIgnoreCase))
+            {
+                if (item.CustoPeca is > 0)
+                    total += item.CustoPeca.Value * qtd;
+                continue;
+            }
+            if (!ItemEhPeca(item)) continue;
             var unit = item.CustoPeca is > 0 ? item.CustoPeca.Value : 0;
             if (unit <= 0
                 && !string.IsNullOrWhiteSpace(item.PecaId)

@@ -73,11 +73,41 @@ h2 { margin: 22px 0 0; font-size: 16px; }
   text-align: right;
 }
 
-.cotacao button, .linhas button {
+.cotacao button, .linhas button, .checklist button.link, table button.link {
   border: 1px solid #dbe3ee;
   background: #f8fafc;
   color: #0f172a;
 }
+table button.link.ativa { background: #111827; color: #fff; border-color: #111827; }
+
+.checklist {
+  margin-top: 16px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.checklist h2 { margin-top: 0; }
+.checklist h3 { margin: 18px 0 8px; font-size: 15px; }
+.checklist article + article { margin-top: 8px; }
+.opcao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+.opcao label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+.opcao input { width: 180px; }
+.opcao.nova button { margin-bottom: 1px; }
 
 .cotacao button {
   background: #0f172a;

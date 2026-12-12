@@ -48,6 +48,30 @@ export interface AvariaPreco {
   aviso: string;
 }
 
+export interface ChecklistOpcao {
+  id: string;
+  nome: string;
+  aviso: string;
+}
+
+export interface ChecklistGrupo {
+  id: string;
+  nome: string;
+  opcoes: ChecklistOpcao[];
+}
+
+export interface ChecklistValor {
+  grupoId: string;
+  opcaoId: string;
+  valor: number;
+  aviso: string;
+}
+
+export interface AjusteCor {
+  cor: string;
+  valor: number;
+}
+
 export interface DepreciacaoModelo extends RegrasPrecificacao {
   id: string;
   marcaId: string;
@@ -57,6 +81,8 @@ export interface DepreciacaoModelo extends RegrasPrecificacao {
   valorDolar: number;
   valorReais: number;
   avarias: AvariaPreco[];
+  checklist?: ChecklistValor[];
+  cores?: AjusteCor[];
 }
 
 export interface CotacaoDolar {
@@ -78,6 +104,7 @@ export interface PrecificacaoCadastro extends RegrasPrecificacao {
   precos: PrecoModelo[];
   depreciacoes: DepreciacaoModelo[];
   cotacao: CotacaoDolar;
+  grupos: ChecklistGrupo[];
 }
 
 export interface VersaoCatalogo {
@@ -101,6 +128,37 @@ export const AVARIAS_PADRAO: AvariaPreco[] = [
   { id: 'bateria', nome: 'Trocar bateria', valor: 0, aviso: '' },
   { id: 'camera', nome: 'Câmera com problema', valor: 0, aviso: 'Precisa passar pela assistência' },
   { id: 'tela', nome: 'Tela', valor: 0, aviso: '' },
+];
+
+export const GRUPOS_CHECKLIST: ChecklistGrupo[] = [
+  { id: 'marcas', nome: 'Marcas de uso', opcoes: [
+    { id: 'leves', nome: 'Marcas leves', aviso: '' },
+    { id: 'moderadas', nome: 'Marcas moderadas', aviso: '' },
+    { id: 'severas', nome: 'Marcas severas', aviso: '' },
+  ] },
+  { id: 'bateria', nome: 'Bateria', opcoes: [
+    { id: 'abaixo-90', nome: 'Abaixo de 90%', aviso: '' },
+    { id: 'abaixo-80', nome: 'Abaixo de 80%', aviso: '' },
+    { id: 'troca', nome: 'Troca com mensagem', aviso: '' },
+  ] },
+  { id: 'tela', nome: 'Tela', opcoes: [
+    { id: 'troca', nome: 'Troca de tela', aviso: '' },
+    { id: 'notificacao', nome: 'Notificação de peça', aviso: '' },
+  ] },
+  { id: 'traseira', nome: 'Traseira', opcoes: [
+    { id: 'marcas', nome: 'Marcas ou trinca', aviso: '' },
+    { id: 'troca', nome: 'Troca da traseira', aviso: '' },
+  ] },
+  { id: 'face-id', nome: 'Face ID', opcoes: [
+    { id: 'falha', nome: 'Não funciona', aviso: '' },
+  ] },
+  { id: 'carga', nome: 'Conector de carga', opcoes: [
+    { id: 'falha', nome: 'Falha na carga', aviso: '' },
+  ] },
+  { id: 'camera', nome: 'Câmera', opcoes: [
+    { id: 'problema', nome: 'Câmera com problema', aviso: 'Precisa passar pela assistência' },
+    { id: 'notificacao', nome: 'Notificação de peça', aviso: '' },
+  ] },
 ];
 
 const ITENS_PADRAO: CaracteristicaPreco[] = [
@@ -156,6 +214,7 @@ export function normalizarCadastro(doc: Partial<PrecificacaoCadastro> | null | u
       consultadoEm: (doc?.cotacao?.consultadoEm ?? '').trim().slice(0, 32),
       dataReferencia: (doc?.cotacao?.dataReferencia ?? '').trim().slice(0, 32),
     },
+    grupos: gruposDe(doc?.grupos),
     depreciacoes: (doc?.depreciacoes ?? [])
       .filter(item => !!item.modeloId?.trim())
       .map(item => ({
@@ -169,6 +228,8 @@ export function normalizarCadastro(doc: Partial<PrecificacaoCadastro> | null | u
         valorDolar: limitarDolar(Number(item.valorDolar) || 0),
         valorReais: limitar(Number(item.valorReais) || 0, 100_000),
         avarias: mesclarAvarias(item.avarias),
+        checklist: mesclarChecklist(item.checklist, item.avarias, gruposDe(doc?.grupos)),
+        cores: mesclarCores(item.cores),
         itens: base.itens.map(padrao => {
           const salvo = (item.itens ?? []).find(entrada => entrada.id === padrao.id);
           const faixa = faixaDe(salvo?.faixa ?? padrao.faixa);
@@ -180,6 +241,54 @@ export function normalizarCadastro(doc: Partial<PrecificacaoCadastro> | null | u
         }),
       })),
   };
+}
+
+export function gruposDe(recebidos?: ChecklistGrupo[] | null): ChecklistGrupo[] {
+  if (!recebidos?.length) return GRUPOS_CHECKLIST.map(grupo => ({ ...grupo, opcoes: grupo.opcoes.map(opcao => ({ ...opcao })) }));
+  return recebidos
+    .filter(grupo => !!grupo.id?.trim() && !!grupo.nome?.trim() && grupo.opcoes?.length)
+    .map(grupo => ({
+      id: grupo.id.trim(),
+      nome: grupo.nome.trim().slice(0, 80),
+      opcoes: grupo.opcoes
+        .filter(opcao => !!opcao.id?.trim() && !!opcao.nome?.trim())
+        .map(opcao => ({
+          id: opcao.id.trim(),
+          nome: opcao.nome.trim().slice(0, 80),
+          aviso: (opcao.aviso ?? '').trim().slice(0, 160),
+        })),
+    }))
+    .filter(grupo => grupo.opcoes.length);
+}
+
+export function mesclarChecklist(
+  salvos?: ChecklistValor[] | null,
+  avarias?: AvariaPreco[] | null,
+  grupos: ChecklistGrupo[] = GRUPOS_CHECKLIST,
+): ChecklistValor[] {
+  return grupos.flatMap(grupo => grupo.opcoes.map(opcao => {
+    const salvo = salvos?.find(item => item.grupoId === grupo.id && item.opcaoId === opcao.id);
+    const legado = avariaLegada(grupo.id, opcao.id, avarias);
+    return {
+      grupoId: grupo.id,
+      opcaoId: opcao.id,
+      valor: limitar(salvo ? Number(salvo.valor) || 0 : Number(legado?.valor) || 0, 100_000),
+      aviso: (salvo ? salvo.aviso : (legado?.aviso || opcao.aviso))?.trim().slice(0, 160) || '',
+    };
+  }));
+}
+
+export function mesclarCores(cores?: AjusteCor[] | null): AjusteCor[] {
+  const vistos = new Set<string>();
+  const lista: AjusteCor[] = [];
+  for (const item of cores ?? []) {
+    const cor = (item.cor ?? '').trim().slice(0, 40);
+    const chave = cor.toLowerCase();
+    if (!cor || vistos.has(chave) || lista.length >= 24) continue;
+    vistos.add(chave);
+    lista.push({ cor, valor: limitarAssinado(Number(item.valor) || 0, 100_000) });
+  }
+  return lista;
 }
 
 export function mesclarAvarias(salvas?: AvariaPreco[] | null): AvariaPreco[] {
@@ -262,6 +371,19 @@ export function agruparIphones(
     if (!atual || item.nome.length < atual.nome.length) porVersao.set(chave, candidato);
   }
   return [...porVersao.values()];
+}
+
+export function iphoneDoExemplo(versao: Pick<VersaoCatalogo, 'linha' | 'rotulo'>): boolean {
+  if (versao.linha === '8') return versao.rotulo === 'Plus';
+  if (versao.linha === 'X' || versao.linha === 'XR' || versao.linha === 'XS' || versao.linha === 'XS Max') return true;
+  const numero = Number(versao.linha);
+  return Number.isInteger(numero) && numero >= 11 && numero <= 18;
+}
+
+export function nomeDaLinha(linha: string, versoes: VersaoCatalogo[]): string {
+  const daLinha = versoes.filter(item => item.linha === linha);
+  if (linha === '8' && daLinha.length > 0 && daLinha.every(item => item.rotulo === 'Plus')) return '8 Plus';
+  return linha;
 }
 
 export function nomeDaVersao(versao: Pick<VersaoCatalogo, 'linha' | 'rotulo'>): string {
@@ -387,6 +509,20 @@ function limitarDolar(valor: number): number {
 function limitarCotacao(valor: number): number {
   if (!Number.isFinite(valor) || valor < 0) return 0;
   return Math.min(100, Math.round(valor * 10000) / 10000);
+}
+
+function avariaLegada(grupoId: string, opcaoId: string, avarias?: AvariaPreco[] | null): AvariaPreco | undefined {
+  const id = grupoId === 'bateria' && opcaoId === 'troca' ? 'bateria'
+    : grupoId === 'camera' && opcaoId === 'problema' ? 'camera'
+    : grupoId === 'tela' && opcaoId === 'troca' ? 'tela'
+    : '';
+  return id ? avarias?.find(item => item.id === id) : undefined;
+}
+
+function limitarAssinado(valor: number, maximo: number): number {
+  if (!Number.isFinite(valor)) return 0;
+  const limitado = Math.min(maximo, Math.max(-maximo, valor));
+  return Math.round(limitado * 100) / 100;
 }
 
 function limitar(valor: number, maximo: number): number {

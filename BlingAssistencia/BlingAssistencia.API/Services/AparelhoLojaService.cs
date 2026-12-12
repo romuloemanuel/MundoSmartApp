@@ -2798,7 +2798,14 @@ public sealed class AparelhoLojaService : IAparelhoLojaService
             foreach (var item in os.Itens ?? [])
             {
                 if (string.Equals(item.TipoItem, "servico", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (item.CustoPeca is > 0)
+                    {
+                        var qtdServico = item.Quantidade <= 0 ? 1 : item.Quantidade;
+                        pecas += item.CustoPeca.Value * qtdServico;
+                    }
                     continue;
+                }
                 if (item.CustoPeca is not > 0) continue;
                 var qtd = item.Quantidade <= 0 ? 1 : item.Quantidade;
                 pecas += item.CustoPeca.Value * qtd;

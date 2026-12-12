@@ -126,6 +126,35 @@
   border-width: 0 2px 2px 0;
   transform: rotate(45deg) translate(-1px, -1px);
 }
+.caixa.radio { border-radius: 50%; }
+.marcada .caixa.radio::after {
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  transform: none;
+}
+.grupo-nome {
+  margin: 14px 8px 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+}
+.cor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 8px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+}
+.cor select { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 14px; }
 .texto { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .texto small { color: #9a3412; font-size: 12px; font-weight: 700; }
 .desconto { color: #6b7280; font-weight: 700; white-space: nowrap; }

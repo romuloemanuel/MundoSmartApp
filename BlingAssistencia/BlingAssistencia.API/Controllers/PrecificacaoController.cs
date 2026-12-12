@@ -67,6 +67,8 @@ public class PrecificacaoController : ControllerBase
             ValorDolar = PrecificacaoPadrao.LimitarDolar(pedido.ValorDolar),
             ValorReais = PrecificacaoPadrao.Limitar(pedido.ValorReais, 100_000m),
             Avarias = PrecificacaoPadrao.MesclarAvarias(pedido.Avarias),
+            Checklist = pedido.Checklist == null ? null : PrecificacaoPadrao.MesclarChecklist(pedido.Checklist, null),
+            Cores = pedido.Cores == null ? null : PrecificacaoPadrao.MesclarCores(pedido.Cores),
         };
 
         return Ok(await _precificacao.SalvarDepreciacaoAsync(depreciacao, cancellationToken));

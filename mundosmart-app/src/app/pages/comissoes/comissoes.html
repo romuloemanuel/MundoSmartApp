@@ -5,7 +5,7 @@
 
   <p class="formula-hint">
     Relat&oacute;rio de <strong>comiss&atilde;o da assist&ecirc;ncia t&eacute;cnica</strong>.
-    L&iacute;quido = valor total − juros − custo das pe&ccedil;as.
+    L&iacute;quido = valor total − juros − custo (estoque, fornecedor externo e servi&ccedil;os).
     M&eacute;dias principais ignoram OS abaixo de R$ 10 (em geral retorno); a m&eacute;dia com todas fica logo abaixo.
     Em <strong class="previsao-txt">laranja</strong>: previs&atilde;o (pronto na loja e aberto/em teste) com o mesmo l&iacute;quido, descontando as pe&ccedil;as j&aacute; lan&ccedil;adas at&eacute; agora.
     Use <strong>Ver</strong> para abrir as OS na modal.
@@ -174,7 +174,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let o of relatorio.ordens">
+        <tr *ngFor="let o of relatorio.ordens" [class.linha-retorno]="o.retorno">
           <td>
             <a [routerLink]="['/ordens-servico', o.id]">#{{ o.numero || o.id }}</a>
           </td>
@@ -225,7 +225,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let o of ordensModal">
+            <tr *ngFor="let o of ordensModal" [class.linha-retorno]="o.retorno">
               <td><a [routerLink]="['/ordens-servico', o.id]" (click)="fecharModalPrevisao()">#{{ o.numero || o.id }}</a></td>
               <td [title]="labelLoja(o.lojaOrigem)">{{ siglaLoja(o.lojaOrigem) }}</td>
               <td>{{ o.tecnicoNome || '—' }}</td>

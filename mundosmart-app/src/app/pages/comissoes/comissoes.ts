@@ -267,6 +267,8 @@ import { LOJAS_OS_FILTRO, labelLojaOs, siglaLojaOs } from '../../config/os-loja.
     }
     .data-grid .col-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .data-grid .liquido-cell { font-weight: 600; color: #0369a1; }
+    .data-grid tr.linha-retorno td { background: #fef2f2; }
+    .data-grid tr.linha-retorno:hover td { background: #fee2e2; }
     .formula-hint {
       margin: 0 0 12px;
       font-size: 12px;

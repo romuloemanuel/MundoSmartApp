@@ -274,9 +274,16 @@ public class OrdensServicoController : ControllerBase
         decimal total = 0m;
         foreach (var item in itens)
         {
+            var qtd = item.Quantidade <= 0 ? 1m : item.Quantidade;
+            if (string.Equals(item.TipoItem, "servico", StringComparison.OrdinalIgnoreCase))
+            {
+                if (item.CustoPeca is > 0)
+                    total += item.CustoPeca.Value * qtd;
+                continue;
+            }
+
             if (!ItemEhPecaComissao(item)) continue;
 
-            var qtd = item.Quantidade <= 0 ? 1m : item.Quantidade;
             var custoUnit = item.CustoPeca is > 0 ? item.CustoPeca.Value : 0m;
             if (custoUnit <= 0
                 && !string.IsNullOrWhiteSpace(item.PecaId)

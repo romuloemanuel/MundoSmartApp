@@ -78,6 +78,16 @@ public class PrecificacaoRepository : IPrecificacaoRepository
         CancellationToken cancellationToken = default)
     {
         var doc = await ObterAsync(cancellationToken);
+        var anterior = doc.Depreciacoes.FirstOrDefault(item => item.Id == depreciacao.Id);
+        if (depreciacao.Checklist == null)
+            depreciacao.Checklist = PrecificacaoPadrao.AplicarAvarias(
+                PrecificacaoPadrao.MesclarChecklist(anterior?.Checklist, null),
+                depreciacao.Avarias);
+        else
+            depreciacao.Avarias = PrecificacaoPadrao.EspelharAvarias(depreciacao.Checklist, depreciacao.Avarias);
+        depreciacao.Cores = depreciacao.Cores == null
+            ? PrecificacaoPadrao.MesclarCores(anterior?.Cores)
+            : depreciacao.Cores;
         doc.Depreciacoes.RemoveAll(item => item.Id == depreciacao.Id);
         doc.Depreciacoes.Add(depreciacao);
         doc.Depreciacoes = OrdenarDepreciacoes(doc.Depreciacoes);
@@ -151,6 +161,7 @@ public class PrecificacaoRepository : IPrecificacaoRepository
         doc.Cotacao.Fonte = TextoCurto(doc.Cotacao.Fonte, 80);
         doc.Cotacao.ConsultadoEm = TextoCurto(doc.Cotacao.ConsultadoEm, 32);
         doc.Cotacao.DataReferencia = TextoCurto(doc.Cotacao.DataReferencia, 32);
+        doc.Grupos = PrecificacaoPadrao.Grupos();
         doc.Depreciacoes = OrdenarDepreciacoes(doc.Depreciacoes);
         return doc;
     }
@@ -173,7 +184,9 @@ public class PrecificacaoRepository : IPrecificacaoRepository
                 item.Itens = PrecificacaoPadrao.Mesclar(item.Itens);
                 item.ValorDolar = PrecificacaoPadrao.LimitarDolar(item.ValorDolar);
                 item.ValorReais = PrecificacaoPadrao.Limitar(item.ValorReais, 100_000m);
-                item.Avarias = PrecificacaoPadrao.MesclarAvarias(item.Avarias);
+                item.Checklist = PrecificacaoPadrao.MesclarChecklist(item.Checklist, item.Avarias);
+                item.Cores = PrecificacaoPadrao.MesclarCores(item.Cores);
+                item.Avarias = PrecificacaoPadrao.EspelharAvarias(item.Checklist, item.Avarias);
                 return item;
             })
             .OrderBy(item => item.Marca, StringComparer.OrdinalIgnoreCase)

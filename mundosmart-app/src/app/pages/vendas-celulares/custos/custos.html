@@ -2,7 +2,7 @@
   <header>
     <p class="eyebrow">Vendas de celulares</p>
     <h1>Custos da compra</h1>
-    <p class="sub">O preço do fornecedor fica em reais e vira dólar na cotação do dia. Na compra vale o menor dos dois, menos a avaria.</p>
+    <p class="sub">Por enquanto só iPhone, do 8 Plus ao 18 Pro Max. O preço do fornecedor fica em reais e vira dólar na cotação do dia. Na compra vale o menor dos dois, mais a cor e menos a opção marcada em cada item.</p>
   </header>
 
   <section class="cotacao" [class.atrasada]="!carregando && !(cotacao.valor > 0)">
@@ -30,8 +30,8 @@
         type="button"
         *ngFor="let linha of linhasIphone"
         [class.ativa]="linha === linhaAtual"
-        (click)="linhaAtual = linha"
-      >{{ linha }}</button>
+        (click)="escolherLinha(linha)"
+      >{{ nomeLinha(linha) }}</button>
     </div>
     <div class="rolagem">
       <table>
@@ -41,12 +41,13 @@
             <th>Preço do fornecedor</th>
             <th>Em dólar</th>
             <th>Para compra</th>
-            <th *ngFor="let avaria of avariasPadrao">{{ avaria.nome }}</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let versao of versoesDaLinha">
-            <th>{{ nomeVersao(versao) }}</th>
+            <th>
+              <button type="button" class="link" [class.ativa]="versao.modeloId === versaoSelecionada?.modeloId" (click)="escolherVersao(versao.modeloId)">{{ nomeVersao(versao) }}</button>
+            </th>
             <td *ngIf="appAuth.isAdmin(); else reaisLido">
               <input
                 type="text"
@@ -69,27 +70,67 @@
               <strong *ngIf="reaisDaVersao(versao.modeloId) > 0">{{ dinheiro(reaisDaVersao(versao.modeloId)) }}</strong>
               <span class="sem-valor" *ngIf="!(reaisDaVersao(versao.modeloId) > 0)">Sem valor</span>
             </td>
-            <td *ngFor="let avaria of avariasPadrao">
-              <ng-container *ngIf="appAuth.isAdmin(); else avariaLida">
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  [value]="valorAvaria(versao.modeloId, avaria.id) || ''"
-                  (change)="definirAvaria(versao, avaria.id, $any($event.target).value)"
-                />
-              </ng-container>
-              <ng-template #avariaLida>
-                <strong *ngIf="valorAvaria(versao.modeloId, avaria.id) > 0">{{ dinheiro(valorAvaria(versao.modeloId, avaria.id)) }}</strong>
-                <span class="sem-valor" *ngIf="!(valorAvaria(versao.modeloId, avaria.id) > 0)">Sem valor</span>
-              </ng-template>
-              <em *ngIf="avaria.id === 'camera' && avisoAvaria(versao.modeloId)">{{ avisoAvaria(versao.modeloId) }}</em>
-            </td>
           </tr>
         </tbody>
       </table>
     </div>
     <p class="hint" *ngIf="appAuth.isAdmin()">Digite o preço do fornecedor em reais e saia do campo. Esse valor vira dólar na cotação de agora e não acompanha uma alta do dólar. Na compra vale o menor entre os dois.</p>
   </section>
+
+  <ng-container *ngIf="appAuth.isAdmin() && versaoSelecionada">
+  <section class="checklist" *ngIf="versaoSelecionada as versao">
+    <h2>Checklist de {{ nomeVersao(versao) }}</h2>
+    <p class="hint">Cada item tem as opções da condição. O funcionário marca uma só em cada item e pode responder vários itens. O valor é o que sai do preço.</p>
+    <article *ngFor="let grupo of grupos">
+      <h3>{{ grupo.nome }}</h3>
+      <div class="opcao" *ngFor="let opcao of grupo.opcoes">
+        <label>
+          {{ opcao.nome }}
+          <input
+            type="text"
+            inputmode="decimal"
+            [value]="valorOpcao(versao.modeloId, grupo.id, opcao.id) || ''"
+            (change)="definirOpcao(versao, grupo.id, opcao.id, $any($event.target).value)"
+          />
+        </label>
+        <label>
+          Aviso
+          <input
+            type="text"
+            [value]="avisoOpcao(versao.modeloId, grupo.id, opcao.id)"
+            placeholder="Opcional. Aparece para quem está avaliando"
+            (change)="definirAviso(versao, grupo.id, opcao.id, $any($event.target).value)"
+          />
+        </label>
+      </div>
+    </article>
+
+    <h3>Cor</h3>
+    <p class="hint">Valor positivo valoriza a cor. Valor negativo desvaloriza.</p>
+    <div class="opcao" *ngFor="let cor of coresDe(versao.modeloId); let i = index">
+      <label>
+        Cor
+        <input type="text" [value]="cor.cor" (change)="definirCor(versao, i, $any($event.target).value, cor.valor)" />
+      </label>
+      <label>
+        Ajuste
+        <input type="text" inputmode="decimal" [value]="cor.valor" (change)="definirCor(versao, i, cor.cor, $any($event.target).value)" />
+      </label>
+      <button type="button" class="link" (click)="removerCor(versao, i)">Remover</button>
+    </div>
+    <form class="opcao nova" (ngSubmit)="incluirCor(versao)">
+      <label>
+        Nova cor
+        <input type="text" name="corNova" [(ngModel)]="corNova" placeholder="Ex.: Preto" />
+      </label>
+      <label>
+        Ajuste
+        <input type="text" name="valorCorNova" [(ngModel)]="valorCorNova" inputmode="decimal" placeholder="Ex.: -150 ou 80" />
+      </label>
+      <button type="submit">Incluir cor</button>
+    </form>
+  </section>
+  </ng-container>
 
   <p class="hint" *ngIf="carregando">Carregando custos…</p>
 </div>
