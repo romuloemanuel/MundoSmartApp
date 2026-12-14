@@ -6,11 +6,13 @@ import { Subject } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
 import { PecasService } from '../../../services/pecas';
 import { AparelhosService } from '../../../services/aparelhos';
+import { EstoqueService } from '../../../services/estoque';
 import { CategoriasPecaService } from '../../../services/categorias-peca';
 import { CATEGORIAS_PECA, categoriaExpandeCoberturaPorCompatibilidade, categoriaTelaComAro, categoriaUsaCoresPorModelo, inferirCategoriaPeca } from '../../../config/peca-categoria.config';
 import { formatarDataCadastroModelo } from '../../../utils/modelo-autocomplete.util';
 import { unificarNomesMarca } from '../../../utils/marca.util';
 import { CorEstoqueModelo, ModeloAparelho, ModeloCompativel, PecaEstoque, VariacaoServico } from '../../../models/bling.models';
+import { LoteEstoque } from '../../../models/estoque.models';
 import { expandirIdsPorCompatibilidadeDePeca, MODELO_LIMITE_LISTA } from '../../../config/aparelhos.config';
 import { avisarErroUsuario } from '../../../services/user-feedback.service';
 
@@ -97,6 +99,9 @@ import { avisarErroUsuario } from '../../../services/user-feedback.service';
       padding: 4px 10px;
     }
     .estoque-total-hint { font-size: 12px; color: #166534; margin: 4px 0 0; font-weight: 600; }
+    input[readonly] { background: #f8fafc; color: #0f172a; font-weight: 700; }
+    .ultimo-pago { white-space: nowrap; }
+    .ultimo-pago small { display: block; color: #64748b; font-size: 11px; font-weight: 400; }
     .variacoes-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
     .variacoes-table th, .variacoes-table td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; font-size: 13px; vertical-align: middle; }
     .variacoes-table th { background: #f5f7fa; }
@@ -129,6 +134,7 @@ export class PecasForm implements OnInit, OnDestroy {
   buscandoModelos = false;
   avisoModelo = '';
   avisoGrupo = '';
+  private lotesPeca: LoteEstoque[] = [];
 
   private readonly buscaModelo$ = new Subject<void>();
   private readonly destroy$ = new Subject<void>();
@@ -139,6 +145,7 @@ export class PecasForm implements OnInit, OnDestroy {
     private pecasService: PecasService,
     private aparelhosService: AparelhosService,
     private categoriasPecaService: CategoriasPecaService,
+    private estoqueService: EstoqueService,
   ) {}
 
   ngOnInit(): void {
@@ -169,6 +176,7 @@ export class PecasForm implements OnInit, OnDestroy {
           };
           this.atualizarModoPreco();
           this.sincronizarFiltroMarca();
+          if (p.id) this.carregarUltimoPago(p.id);
         },
         error: () => { this.erro = 'Erro ao carregar peça.'; },
       });
@@ -487,6 +495,55 @@ export class PecasForm implements OnInit, OnDestroy {
 
   labelModelo(m: ModeloCompativel): string {
     return m.marcaNome ? `${m.marcaNome} ${m.modeloNome ?? ''}`.trim() : (m.modeloNome ?? m.modeloId);
+  }
+
+  /** Valor pago no lote mais recente desta peça, ao lado do preço. */
+  get ultimoPagoPeca(): { valor: number; data: string } | null {
+    const lote = this.loteMaisRecente(this.lotesPeca);
+    if (!lote) return null;
+    const valor = Number(lote.custoUnitario);
+    if (!Number.isFinite(valor) || valor < 0) return null;
+    return { valor, data: lote.dataEntrada };
+  }
+
+  get textoUltimoPago(): string {
+    const pago = this.ultimoPagoPeca;
+    return pago ? this.formatarPago(pago.valor) : '—';
+  }
+
+  get dataUltimoPago(): string {
+    return this.formatarDataPago(this.ultimoPagoPeca?.data);
+  }
+
+  formatarPago(valor: number): string {
+    return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  formatarDataPago(valor?: string): string {
+    const data = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor ?? '');
+    if (!data) return '';
+    return `${data[3]}/${data[2]}/${data[1]}`;
+  }
+
+  private carregarUltimoPago(pecaId: string): void {
+    this.estoqueService.listarLotes(pecaId).subscribe({
+      next: lotes => { this.lotesPeca = lotes ?? []; },
+      error: () => { this.lotesPeca = []; },
+    });
+  }
+
+  private loteMaisRecente(lotes: LoteEstoque[]): LoteEstoque | null {
+    if (!lotes.length) return null;
+    return [...lotes].sort((a, b) => {
+      const entrada = this.marco(a.dataEntrada) - this.marco(b.dataEntrada);
+      if (entrada !== 0) return entrada;
+      return this.marco(a.criadoEm) - this.marco(b.criadoEm);
+    }).at(-1) ?? null;
+  }
+
+  private marco(valor?: string): number {
+    const marco = new Date(valor ?? '').getTime();
+    return Number.isFinite(marco) ? marco : 0;
   }
 
   private atualizarModoPreco(): void {

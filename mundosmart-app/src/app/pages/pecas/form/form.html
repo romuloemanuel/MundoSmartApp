@@ -123,6 +123,16 @@
           <label>Pre&ccedil;o sugerido total</label>
           <input type="number" min="0" step="0.01" [(ngModel)]="peca.valorSugeridoTroca" name="valorSugerido" />
         </div>
+        <div class="form-group">
+          <label>Valor pago no &uacute;ltimo lote</label>
+          <input
+            type="text"
+            readonly
+            [value]="textoUltimoPago"
+            name="ultimoPago"
+          />
+          <p class="compat-hint" *ngIf="dataUltimoPago">Lote de {{ dataUltimoPago }}</p>
+        </div>
       </div>
     </div>
 
@@ -175,6 +185,7 @@
       Em conector, bateria, tela OLED e Incell (com ou sem aro), ao adicionar um modelo o sistema inclui
       automaticamente os ligados por <strong>Fam&iacute;lia</strong> ou <strong>Compartilhado</strong>
       (ex.: G10/G20/G30 ou A52/A53/A54).
+      <strong>Último pago</strong> é o valor da peça no lote de compra mais recente.
     </p>
     <p class="compat-hint" *ngIf="usaCoresPorModelo">
       Em <strong>Tampa traseira</strong> e <strong>Vidro Traseiro</strong>, informe as <strong>cores</strong> e a <strong>quantidade</strong> de cada cor dentro do modelo.
@@ -229,6 +240,7 @@
         <tr>
           <th>Modelo</th>
           <th>Marca</th>
+          <th>Último pago</th>
           <th *ngIf="!precoUnico">M&iacute;nimo</th>
           <th *ngIf="!precoUnico">Sugerido</th>
           <th *ngIf="usaCoresPorModelo">Cores / qtd</th>
@@ -239,6 +251,13 @@
         <tr *ngFor="let m of peca.modelosCompativeis; let i = index">
           <td>{{ m.modeloNome || m.modeloId }}</td>
           <td>{{ m.marcaNome || '—' }}</td>
+          <td class="ultimo-pago">
+            <ng-container *ngIf="ultimoPagoPeca as pago">
+              <strong>{{ formatarPago(pago.valor) }}</strong>
+              <small *ngIf="formatarDataPago(pago.data)">{{ formatarDataPago(pago.data) }}</small>
+            </ng-container>
+            <span *ngIf="!ultimoPagoPeca">—</span>
+          </td>
           <td *ngIf="!precoUnico">
             <input type="number" min="0" step="0.01" [(ngModel)]="m.valorSugeridoMinimo" [name]="'min_' + i"
               placeholder="Padrão" />

@@ -33,6 +33,7 @@ export interface LoteEstoque {
   garantiaMeses: number;
   dataEntrada: string;
   dataVencimentoGarantia: string;
+  criadoEm?: string;
 }
 
 export interface MovimentacaoEstoque {
